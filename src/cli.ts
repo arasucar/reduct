@@ -25,7 +25,18 @@ const command=args[0]??'help';
 const agent=option('agent');
 const store=new Store(option('repo',process.cwd()),agent||undefined,option('reason',`Agent command: ${command}`));
 function requireAgent(){if(!agent)throw new Error('Mutation commands require --agent NAME. The UI is for reading and clarification only.');}
-async function fileText(name='body-file'){const file=option(name);if(!file)throw new Error(`Provide --${name} PATH`);return fs.readFile(path.resolve(file),'utf8');}
+let stdinUsedBy='';
+// `--body-file -` (or any *-file option) reads standard input, so an edit is one command with a heredoc.
+async function fileText(name='body-file'){
+  const file=option(name);
+  if(!file)throw new Error(`Provide --${name} PATH (or - for standard input)`);
+  if(file!=='-')return fs.readFile(path.resolve(file),'utf8');
+  if(stdinUsedBy)throw new Error(`Standard input is already used by --${stdinUsedBy}; give --${name} a file path.`);
+  stdinUsedBy=name;
+  const chunks:Buffer[]=[];
+  for await(const chunk of process.stdin)chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
 async function knownHashes() {
   if (!option('known-file')) return {} as Record<string, string>;
   const known = JSON.parse(await fileText('known-file'));
@@ -43,6 +54,15 @@ function recordOutput(doc: Awaited<ReturnType<Store['get']>>, known: Record<stri
 function printRecord(output: ReturnType<typeof recordOutput>) {console.log(typeof output==='string'?output:JSON.stringify(output,null,2));}
 async function ownerInstruction(){const text=(await fileText('owner-instruction-file')).trim();if(!text||text.length>20000)throw new Error('Record the explicit direct user instruction (maximum 20,000 characters).');return text;}
 function owner(){const identity=store.gitIdentity();if(!identity)throw new Error('Git owner name/email must be configured to record attribution.');return identity;}
+/** Either a JSON acknowledgement file, or --features ID,ID with one --note covering them at their current hashes. */
+async function featureUpdates(){
+  const listed=option('features');
+  if(listed&&option('feature-updates-file'))throw new Error('Use either --features with --note or --feature-updates-file, not both.');
+  if(!listed)return option('feature-updates-file')?JSON.parse(await fileText('feature-updates-file')):[];
+  const note=option('note');
+  if(!note||note.trim().length<4)throw new Error('Explain the Feature updates with --note TEXT.');
+  return Promise.all(listed.split(',').map(async id=>({id,hash:(await store.get(id.trim())).hash,reason:note})));
+}
 async function inputDoc(){const doc=await store.get(args[1]);const expected=option('hash');if(!expected)throw new Error('Provide --hash from the document you read to detect concurrent changes.');return {doc,expected};}
 function result(doc:{meta:{id:string};path:string;hash:string}){console.log(`${doc.meta.id}\n.reduct/${doc.path}\nHash: ${doc.hash}`);}
 async function confirmInit() {
@@ -118,7 +138,7 @@ async function confirmInit() {
   else if(command==='submit-review'){requireAgent();const {doc,expected}=await inputDoc();result(await store.submitReview(doc.meta.id,expected));}
   else if(command==='snapshot'){requireAgent();const {doc,expected}=await inputDoc();result(await store.snapshot(doc.meta.id,expected,option('reason','agent_checkpoint')));}
   else if(command==='update-work'||command==='update-bug'){requireAgent();const {doc,expected}=await inputDoc();if(command==='update-bug'&&doc.meta.type!=='bug')throw new Error('Choose a Bug record for update-bug.');if(option('status')==='completed')throw new Error('Use complete with verification evidence and affected-feature acknowledgements.');const affected=option('affected-features');result(await store.updateWork(doc.meta.id,expected,{workflow_mode:option('workflow',String(doc.meta.workflow_mode??'simple')),status:option('status',String(doc.meta.status??'draft')),affected_features:affected?affected.split(','):Array.isArray(doc.meta.affected_features)?doc.meta.affected_features as string[]:[]}));}
-  else if(command==='complete'){requireAgent();const {doc,expected}=await inputDoc();const state=option('verification');const instruction=state==='accepted_limitations'?await ownerInstruction():undefined;const featureFile=option('feature-updates-file');const updates=featureFile?JSON.parse(await fs.readFile(path.resolve(featureFile),'utf8')):[];result(await store.finishWork(doc.meta.id,expected,state,instruction,updates));}
+  else if(command==='complete'){requireAgent();const {doc,expected}=await inputDoc();const state=option('verification');const instruction=state==='accepted_limitations'?await ownerInstruction():undefined;const updates=await featureUpdates();result(await store.finishWork(doc.meta.id,expected,state,instruction,updates));}
   else if(command==='review'){
     const action=args[1],id=args[2];
     if(action==='list'){const state=await store.load();console.log(JSON.stringify(state.docs.filter(d=>d.meta.type==='review'&&(!id||d.meta.target_id===id)&&(!option('status')||d.meta.status===option('status'))).map(d=>args.includes('--compact')?compactReview(d):({...d,messages:messages(d)})),null,2));}

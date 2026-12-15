@@ -38,6 +38,7 @@ Agent commands (require --agent NAME)
                              Work: --work-kind enhancement|investigation|maintenance
                                    --workflow simple|extended
   write ID --hash HASH --body-file PATH
+                             Any --*-file option accepts - for standard input
   patch ID --hash HASH --body-file PATH (--section TITLE | --match-file PATH)
                              Replace section contents or a unique exact passage
   submit-review ID --hash HASH
@@ -47,7 +48,7 @@ Agent commands (require --agent NAME)
   update-bug ID --hash HASH --status STATE [--affected-features ID,ID]
                              Track a bug directly; complete uses the same evidence checks
   complete ID --hash HASH --verification passed|pending|accepted_limitations
-              --feature-updates-file PATH
+              (--features ID,ID --note TEXT | --feature-updates-file PATH)
               [--owner-instruction-file PATH]
   review reply|resolve|reopen THREAD --hash HASH --body-file PATH
 

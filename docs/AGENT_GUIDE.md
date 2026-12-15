@@ -23,7 +23,7 @@ The owner hands a Plan to an implementation agent with Copy for implementation. 
 
 - Mutations need `--agent NAME`; `--reason TEXT` explains the change in the reader.
 - Create records with `create TYPE --title TITLE --parent ID`; never invent IDs or paths.
-- Edit with `patch ID --hash HASH --section TITLE --body-file PATH` or `write ID --hash HASH --body-file PATH`, using the hash you read. On a hash conflict, reread and reconcile.
+- Edit with `patch ID --hash HASH --section TITLE --body-file PATH` or `write ID --hash HASH --body-file PATH`, using the hash you read; `--body-file -` reads standard input. On a hash conflict, reread and reconcile.
 - When the requested work is done, answer a comment with `review resolve THREAD --hash HASH --body-file PATH`. Use `review reply` only when the thread needs more from the owner.
 - Run `check` after editing Markdown directly; it also warns about unsettled Plans.
 

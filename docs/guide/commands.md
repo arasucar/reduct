@@ -10,10 +10,14 @@ Read:
     reduct review list WORK-ID --status open --compact
     reduct compare WORK-ID --revision REV-ID --changes-only
 
-Create and edit:
+Create and edit (any `--*-file` option accepts `-` for standard input):
 
     reduct create work --title "Repair export" --parent MODULE-ID --work-kind maintenance --agent "Planning agent"
-    reduct patch WORK-ID --hash HASH --section "Plan" --body-file /tmp/plan.md --agent "Planning agent"
+    reduct patch WORK-ID --hash HASH --section "Plan" --body-file - --agent "Planning agent" <<'EOF'
+    ### Requested change
+
+    Customers see an estimated delivery date.
+    EOF
     reduct write WORK-ID --hash HASH --body-file /tmp/work.md --agent "Planning agent" --reason "Clarified scope"
     reduct submit-review WORK-ID --hash HASH --agent "Planning agent"
 
@@ -26,9 +30,9 @@ Lifecycle:
 
     reduct update-work WORK-ID --hash HASH --status in_progress --affected-features FEATURE-A,FEATURE-B --agent "Agent"
     reduct update-bug BUG-ID --hash HASH --status in_progress --agent "Agent"
-    reduct complete WORK-ID --hash HASH --verification passed --feature-updates-file /tmp/features.json --agent "Agent"
+    reduct complete WORK-ID --hash HASH --verification passed --features FEATURE-A,FEATURE-B --note "Documented the new export" --agent "Agent"
 
-The feature acknowledgement file is a JSON array of `{id, hash, reason}` covering every affected Feature.
+For a different explanation per Feature, use `--feature-updates-file PATH` with a JSON array of `{id, hash, reason}` covering every affected Feature.
 
 Maintenance:
 
