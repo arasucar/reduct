@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { initFixture } from './helpers.js';
+import { initFixture, legacyRecord } from './helpers.js';
 import { Store } from '../src/store.js';
 import { compactReview, readableRecord, recordIndex, changedLines, sections } from '../src/agent-output.js';
 import { messages } from '../src/model.js';
@@ -98,7 +98,7 @@ test('compact historical plans and snapshots retain sibling evidence and unresol
   for(const status of ['completed','superseded','rejected']) {
     const work=await store.create('work',`History ${status}`,feature.meta.id,'investigation','extended');
     const plan=await store.create('plan',`Legacy plan ${status}`,work.meta.id);
-    const analysis=await store.create('analysis',`Evidence ${status}`,work.meta.id);
+    const analysis=await legacyRecord(store,'analysis',`Evidence ${status}`,work.meta.id);
     const review=await store.comment(analysis.meta.id,analysis.hash,'Unresolved evidence question.','',{name:'Owner',email:'owner@example.test'});
     const planVersion=await store.snapshot(plan.meta.id,plan.hash);
     const workVersion=await store.snapshot(work.meta.id,work.hash);
@@ -126,23 +126,15 @@ test('the default guide accepts shared options without interpreting them as a to
   assert.equal(run(repo,'guide','unknown').status,1);
 });
 
-test('patches use the same plan approval invalidation as full writes',async t=>{
+test('patches reset a changed Plan to draft like full writes',async t=>{
   const {store}=await fixture(t);
   const feature=await store.create('feature','Plan','MODULE-alpha');
   const work=await store.create('work','Repair',feature.meta.id);
-  const brief=await store.create('implementation','Repair brief',work.meta.id);
-  const filled=await store.saveBody(brief.meta.id,'# Repair\n\n## Accepted behavior\n\nSettled repair.\n\n## Implementation tasks\n\nDeliver it.\n',brief.hash);
-  const ready=await store.readyBrief(filled.meta.id,filled.hash,{name:'Owner',email:'owner@example.test'},'Implement this repair.');
-  const updated=await store.patchBody(ready.meta.id,ready.hash,'Changed repair.',{section:'Accepted behavior'});
-  assert.equal(updated.meta.status,'draft');
-  assert.equal(updated.meta.approved_body_hash,undefined);
-  assert.equal(updated.meta.approved_by,undefined);
   const draft=await store.get(work.meta.id);
   const before=await store.saveBody(draft.meta.id,draft.body+'\n## Implementation outcome\nPartial delivery retained.\n\n## Verification results\nExecuted check retained.\n',draft.hash);
   const changed=await store.patchBody(before.meta.id,before.hash,'Different plan.',{section:'Plan'});
   assert.equal(changed.meta.status,'draft');
   assert.equal(changed.body.slice(changed.body.indexOf('## Implementation outcome')),before.body.slice(before.body.indexOf('## Implementation outcome')));
-  assert.equal((await store.contextRecords(work.meta.id)).find(d=>d.meta.id===updated.meta.id),undefined);
 });
 
 test('compact context includes cross-feature work, all discussions and hashes without dropping discoverability',async t=>{
@@ -150,7 +142,7 @@ test('compact context includes cross-feature work, all discussions and hashes wi
   const a=await store.create('feature','A','MODULE-alpha'),b=await store.create('feature','B','MODULE-beta');
   const work=await store.create('work','Joint repair',a.meta.id);
   const current=await store.updateWork(work.meta.id,work.hash,{status:'planning',workflow_mode:'extended',affected_features:[a.meta.id,b.meta.id]});
-  const analysis=await store.create('analysis','Findings',work.meta.id);
+  const analysis=await legacyRecord(store,'analysis','Findings',work.meta.id);
   const review=await store.comment(b.meta.id,b.hash,'Please preserve B.','',{name:'Owner',email:'owner@example.test'});
   const compact=await store.compactContext('MODULE-alpha');
   for(const d of [a,b,current,analysis,review]) {assert.ok(compact.includes(d.meta.id));assert.ok(compact.includes(d.hash));}

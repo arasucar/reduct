@@ -1,5 +1,7 @@
 import type { Doc } from './model.js';
 export const closedWorkStatuses = ['completed','superseded','rejected'];
+/** Record types kept readable from earlier versions; they are no longer created or edited. */
+export const archivedTypes = ['implementation','analysis'];
 /** Hide the whole completed work branch, while retaining permanent feature records. */
 export function visibleTreeRecords(docs:Doc[],showHistory:boolean):Doc[] {
   if(showHistory)return docs;
@@ -8,7 +10,7 @@ export function visibleTreeRecords(docs:Doc[],showHistory:boolean):Doc[] {
     let cursor:Doc|undefined=doc;const visited=new Set<string>();
     while(cursor&&!visited.has(cursor.meta.id)) {
       visited.add(cursor.meta.id);
-      if(cursor.meta.type==='bug_document'||cursor.meta.merged_into)return false;
+      if(cursor.meta.type==='bug_document'||archivedTypes.includes(cursor.meta.type)||cursor.meta.merged_into)return false;
       if(['work','bug'].includes(cursor.meta.type)&&closedWorkStatuses.includes(String(cursor.meta.status)))return false;
       cursor=byId.get(cursor.meta.parent??'');
     }

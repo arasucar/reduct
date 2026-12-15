@@ -1,36 +1,8 @@
-import { briefPrepared, markdownSection, implementationPlanText } from './document-content.js';
-import { hash, type Doc } from './model.js';
+import { markdownSection, implementationPlanText } from './document-content.js';
+import { placeholders } from './templates.js';
+import type { Doc } from './model.js';
 
 export { closedWorkStatuses, visibleTreeRecords } from './tree.js';
-export type BriefState = {
-  drift: 'current' | 'changed' | 'missing';
-  sourceVersion?: string;
-  planId?: string;
-  approvalValid: boolean;
-};
-export function inspectBrief(brief: Doc, docs: Doc[]): BriefState {
-  const plan = docs.find(
-    d =>
-      d.meta.id === brief.meta.source_plan &&
-      ((d.meta.type === 'plan' && d.meta.parent === brief.meta.parent) ||
-        (['work', 'bug'].includes(d.meta.type) && d.meta.id === brief.meta.parent)),
-  );
-  const version = docs.find(
-    d => d.meta.id === brief.meta.source_revision_id && d.meta.type === 'snapshot' && d.meta.parent === plan?.meta.id,
-  );
-  return {
-    drift:
-      !plan || !version
-        ? 'missing'
-        : implementationPlanText(plan) ===
-            implementationPlanText({ ...version, meta: { ...version.meta, source_type: plan.meta.type } })
-          ? 'current'
-          : 'changed',
-    sourceVersion: version?.meta.id,
-    planId: plan?.meta.id,
-    approvalValid: brief.meta.status === 'ready_for_handoff' && brief.meta.approved_body_hash === hash(brief.body),
-  };
-}
 export { markdownSection } from './document-content.js';
 export type WorkOverview = {
   id: string;
@@ -48,26 +20,25 @@ export type WorkOverview = {
   testingObservations: { documentId: string; text: string }[];
   outcome: string;
   verification: string;
-  briefStates: Record<string, BriefState>;
-  approvedVersionIds: string[];
-  handoffRevisionId?: string;
-  handoffAt?: string;
 };
 export function summarizeWork(work: Doc, docs: Doc[]): WorkOverview {
   const children = docs.filter(d => d.meta.parent === work.meta.id && !d.meta.merged_into);
   const plans = children.filter(d => d.meta.type === 'plan' && d.meta.status !== 'superseded');
   const briefs = children.filter(d => d.meta.type === 'implementation');
-  const briefStates = Object.fromEntries(briefs.map(b => [b.meta.id, inspectBrief(b, docs)]));
   const targetIds = new Set([work.meta.id, ...children.map(d => d.meta.id)]);
   let stage = String(work.meta.status ?? 'planning');
   if (
-    !['completed', 'superseded', 'rejected', 'in_progress', 'awaiting_verification', 'needs_owner_decision'].includes(
-      stage,
-    )
+    ![
+      'completed',
+      'superseded',
+      'rejected',
+      'in_progress',
+      'awaiting_verification',
+      'needs_owner_decision',
+      'ready_for_implementation',
+    ].includes(stage)
   ) {
-    if (briefs.some(b => briefStates[b.meta.id].drift !== 'current')) stage = 'brief_needs_update';
-    else if (briefs.some(briefPrepared)) stage = 'ready_for_implementation';
-    else if (work.meta.status === 'ready_for_review' || plans.some(p => p.meta.status === 'ready_for_review'))
+    if (work.meta.status === 'ready_for_review' || plans.some(p => p.meta.status === 'ready_for_review'))
       stage = 'ready_for_review';
     else stage = 'planning';
   }
@@ -91,7 +62,6 @@ export function summarizeWork(work: Doc, docs: Doc[]): WorkOverview {
     analysisIds: children.filter(d => d.meta.type === 'analysis').map(d => d.meta.id),
     planIds: plans.map(d => d.meta.id),
     briefIds: briefs.map(d => d.meta.id),
-    briefStates,
     affectedFeatureIds: docs
       .filter(d => d.meta.type === 'feature' && requested.includes(d.meta.id))
       .map(d => d.meta.id),
@@ -106,25 +76,57 @@ export function summarizeWork(work: Doc, docs: Doc[]): WorkOverview {
       .filter(q => !!q.text && !/^(none\.?|no open questions\.?)$/i.test(q.text)),
     decisions: questionSources
       .map(d => ({ documentId: d.meta.id, text: markdownSection(d.body, ['decisions', 'owner decisions']) }))
-      .filter(q => !!q.text && !/^Record owner answers/.test(q.text)),
+      .filter(q => !!q.text && !/^Record owner answers/.test(q.text) && !placeholders.includes(q.text)),
     blockers: questionSources
       .map(d => ({ documentId: d.meta.id, text: markdownSection(d.body, ['implementation blockers', 'blockers']) }))
       .filter(q => !!q.text && !/^List only decisions/.test(q.text) && !/^(none\.?|no blockers\.?)$/i.test(q.text)),
     testingObservations: questionSources
       .map(d => ({ documentId: d.meta.id, text: markdownSection(d.body, ['testing observations']) }))
       .filter(q => !!q.text && !/^Record reversible details/.test(q.text) && !/^none\.?$/i.test(q.text)),
-    approvedVersionIds: docs
-      .filter(
-        d =>
-          d.meta.type === 'snapshot' &&
-          briefs.some(b => b.meta.id === d.meta.parent) &&
-          d.meta.status === 'ready_for_handoff' &&
-          d.meta.approved_body_hash === hash(d.body),
-      )
-      .map(d => d.meta.id),
-    handoffRevisionId: typeof work.meta.handoff_revision_id === 'string' ? work.meta.handoff_revision_id : undefined,
-    handoffAt: typeof work.meta.handoff_at === 'string' ? work.meta.handoff_at : undefined,
     outcome: /^Record delivered changes/.test(outcome) ? '' : outcome,
     verification: /^Record checks actually run/.test(verification) ? '' : verification,
   };
 }
+
+const owned = (doc: Doc) => ['work', 'bug'].includes(doc.meta.type);
+const unanswered = (text: string) => !!text && !/^(none\.?|no open questions\.?)$/i.test(text);
+
+/** The text "Copy for implementation" places on the clipboard: the settled Plan without owner-directed notes. */
+export function handoffText(doc: Doc, docs: Doc[]): string {
+  // Archived briefs from earlier versions are copied exactly as they were prepared.
+  if (!owned(doc)) return doc.body;
+  const features = summarizeWork(doc, docs).affectedFeatureIds.map(id => {
+    const feature = docs.find(d => d.meta.id === id)!;
+    return `- ${feature.meta.title}: .reduct/${feature.path} (${id})`;
+  });
+  return [
+    `# Implement: ${doc.meta.title}`,
+    `Record: .reduct/${doc.path} (${doc.meta.id})\nPlan version: ${doc.hash}`,
+    ...(features.length ? [`Affected features:\n${features.join('\n')}`] : []),
+    implementationPlanText(doc),
+    `When finished, record the outcome and actual checks in ${doc.meta.id} and update the affected Feature records.`,
+  ].join('\n\n');
+}
+
+export type HandoffWarnings = { openQuestions: string; flagged: string[]; placeholders: string[] };
+
+const uncertain = [/\bTBD\b/, /\bTODO\b/, /\?\s*$/, /\bI think\b/i, /\bmaybe\b/i, /\byou could\b/i, /\bshould we\b/i];
+
+/** Owner-directed or unsettled text that would otherwise reach the implementation agent. */
+export function handoffWarnings(doc: Doc): HandoffWarnings {
+  if (!owned(doc)) return { openQuestions: '', flagged: [], placeholders: [] };
+  const questions = markdownSection(markdownSection(doc.body, ['plan']), ['open questions', 'open questions for review']);
+  const flagged: string[] = [];
+  const unsettled: string[] = [];
+  let fenced = false;
+  for (const raw of implementationPlanText(doc).split('\n')) {
+    const line = raw.trim();
+    if (/^(```|~~~)/.test(line)) fenced = !fenced;
+    if (fenced || !line || line.startsWith('#')) continue;
+    if (placeholders.includes(line)) unsettled.push(line);
+    else if (uncertain.some(pattern => pattern.test(line))) flagged.push(line);
+  }
+  return { openQuestions: unanswered(questions) ? questions : '', flagged, placeholders: unsettled };
+}
+
+export const hasHandoffWarnings = (w: HandoffWarnings) => !!(w.openQuestions || w.flagged.length || w.placeholders.length);

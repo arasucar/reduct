@@ -21,26 +21,6 @@ test('comments and submission preserve full versions without repeated unchanged 
   assert.deepEqual((await store.load()).errors,[]);
 });
 
-test('implementation brief has its own source version and approval; copying excludes planning language',async t=>{
-  const repo=await fs.mkdtemp(path.join(os.tmpdir(),'reduct-brief-'));t.after(()=>fs.rm(repo,{recursive:true,force:true}));
-  const store=await init(repo);const work=await store.create('work','Repair','MODULE-alpha');const plan=await store.create('plan','Review repair',work.meta.id);
-  const review=await store.saveBody(plan.meta.id,'# Review\n\nIf blocking is approved, change deletion.\n\nConfirm the policy in owner review.\n',plan.hash);
-  const brief=await store.create('implementation','Implement repair',work.meta.id);
-  const source=await store.get(String(brief.meta.source_revision_id));assert.equal(source.meta.source_hash,review.hash);
-  assert.ok(!brief.body.includes('If blocking is approved'));assert.equal(brief.meta.status,'draft');
-  const author={name:'Owner',email:'owner@example.test'};
-  await assert.rejects(store.readyBrief(brief.meta.id,brief.hash,author),/Fill in/);
-  const body='# Implement repair\n\n## Accepted behavior\nReject deletion during active Calendar work.\n\n## Implementation tasks\nAdd the reservation guard.\n\n## Acceptance criteria\nRejected deletion preserves the asset and links.\n';
-  const written=await store.saveBody(brief.meta.id,body,brief.hash);
-  const approved=await store.readyBrief(written.meta.id,written.hash,author);assert.equal(approved.meta.status,'ready_for_handoff');
-  const copied=(await store.briefing(approved.meta.id)).text;
-  assert.ok(copied.includes('Implementation handoff'));assert.ok(!copied.includes('Confirm the policy'));assert.ok(!copied.includes('If blocking is approved'));
-  const edited=await store.saveBody(approved.meta.id,body+'\nA changed task.\n',approved.hash);
-  assert.equal(edited.meta.status,'draft');assert.equal(edited.meta.approved_by,undefined);
-  assert.ok((await store.briefing(edited.meta.id)).text.includes('No separate approval record is required'));
-  assert.deepEqual((await store.load()).errors,[]);
-});
-
 test('routine retention creates one revision per text change and preserves explicit checkpoints',async t=>{
   const {Store}=await import('../src/store.js');
   const repo=await fs.mkdtemp(path.join(os.tmpdir(),'reduct-revision-noise-'));t.after(()=>fs.rm(repo,{recursive:true,force:true}));
@@ -85,27 +65,3 @@ test('History groups old copies by document text while exact records remain read
   assert.equal((await store.get(original.meta.id)).hash,original.hash);
 });
 
-test('handoff prefers the exact approval and only reuses semantically identical saved metadata',async t=>{
-  const {Store}=await import('../src/store.js');
-  const {encode}=await import('../src/model.js');
-  const repo=await fs.mkdtemp(path.join(os.tmpdir(),'reduct-exact-handoff-'));t.after(()=>fs.rm(repo,{recursive:true,force:true}));
-  const store=await init(repo);
-  const work=await store.create('work','Fix export','MODULE-alpha');
-  const template=await store.create('implementation','Export fix',work.meta.id);
-  const brief=await store.saveBody(template.meta.id,'# Export fix\n\n## Accepted behavior\nFix large exports.\n\n## Implementation tasks\nCorrect the calculation.\n\n## Acceptance criteria\nLarge exports succeed.\n',template.hash);
-  const owner={name:'Owner',email:'owner@example.test'};
-  const first=await store.readyBrief(brief.meta.id,brief.hash,owner,'First approval.');
-  const latest=await store.readyBrief(first.meta.id,first.hash,owner,'Latest approval.');
-  // Filesystem order must not make an older same-body approval win.
-  const load=store.load.bind(store);
-  store.load=async()=>{const state=await load();state.docs.sort((a,b)=>Number(b.meta.source_hash===first.hash)-Number(a.meta.source_hash===first.hash));return state;};
-  const exact=await store.shortBriefing(latest.meta.id);
-  assert.ok(exact.text.includes(`REV-${latest.hash}`));assert.ok(!exact.text.includes(`REV-${first.hash}`));
-  const writer=new Store(repo,'Agent','Attribution only');
-  const attributed=await writer.saveBody(latest.meta.id,latest.body,latest.hash);
-  assert.notEqual(attributed.hash,latest.hash);
-  const fallback=await writer.shortBriefing(latest.meta.id);
-  assert.ok(fallback.text.includes(`REV-${latest.hash}`));assert.ok(!fallback.text.includes(`REV-${first.hash}`));
-  await store.write(attributed.path,encode({...attributed.meta,owner_decision:{instruction:'A different approval without a saved version.'}},attributed.body),attributed.hash);
-  assert.ok(!(await store.shortBriefing(latest.meta.id)).text.includes('Saved version:'));
-});

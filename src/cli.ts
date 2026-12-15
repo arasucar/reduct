@@ -11,6 +11,7 @@ import { messages } from './model.js';
 import { cliHelp } from './help.js';
 import { changedLines, compactReview, readableRecord, recordIndex } from './agent-output.js';
 import { readGuide } from './guides.js';
+import { closedWorkStatuses, handoffWarnings } from './workflow.js';
 const args=process.argv.slice(2);
 function option(name: string, fallback = '') {
   const index = args.indexOf(`--${name}`);
@@ -61,7 +62,19 @@ async function confirmInit() {
   else if(command==='sync'){requireAgent();const result=await syncWorkspace(store.repo);console.log(`Workspace guides synced to Reduct ${result.version}.`);if(result.updated.length)console.log(`Updated: ${result.updated.join(', ')}`);if(result.skipped.length)console.log(`Preserved local changes: ${result.skipped.join(', ')}`);}
   else if(command==='init'){if(await confirmInit()){await init(store.repo);console.log(`Created ${store.root}`);}else console.log('Initialization cancelled. No files were changed.');}
   else if(command==='ui'){const port=Number(option('port','4310'));if(!Number.isInteger(port)||port<0||port>65535)throw new Error('Invalid port');const server=await serve(new Store(store.repo),port);const address=server.address();console.log(`Reduct reader UI: http://127.0.0.1:${typeof address==='object'&&address?address.port:port}\nWorkspace: ${store.repo}`);}
-  else if(command==='check'){const state=await store.load();console.log(`${state.docs.length} records checked`);state.errors.forEach(e=>console.error(e));process.exitCode=state.errors.length?1:0;}
+  else if(command==='check'){
+    const state=await store.load();
+    console.log(`${state.docs.length} records checked`);
+    // Plan warnings are advisory: the owner decides whether to hand off anyway.
+    for(const doc of state.docs.filter(d=>['work','bug'].includes(d.meta.type)&&!closedWorkStatuses.includes(String(d.meta.status)))) {
+      const w=handoffWarnings(doc);
+      if(w.openQuestions)console.log(`warning: ${doc.meta.id}: Plan has open questions`);
+      for(const line of w.placeholders)console.log(`warning: ${doc.meta.id}: Plan still has template text: ${line}`);
+      for(const line of w.flagged)console.log(`warning: ${doc.meta.id}: uncertain wording in Plan: ${line}`);
+    }
+    state.errors.forEach(e=>console.error(e));
+    process.exitCode=state.errors.length?1:0;
+  }
   else if(command==='guide')console.log(await readGuide(args[1]&&!args[1].startsWith('-')?args[1]:'readme'));
   else if(command==='list') {
     const state=await store.load();
@@ -105,9 +118,6 @@ async function confirmInit() {
   else if(command==='submit-review'){requireAgent();const {doc,expected}=await inputDoc();result(await store.submitReview(doc.meta.id,expected));}
   else if(command==='snapshot'){requireAgent();const {doc,expected}=await inputDoc();result(await store.snapshot(doc.meta.id,expected,option('reason','agent_checkpoint')));}
   else if(command==='update-work'||command==='update-bug'){requireAgent();const {doc,expected}=await inputDoc();if(command==='update-bug'&&doc.meta.type!=='bug')throw new Error('Choose a Bug record for update-bug.');if(option('status')==='completed')throw new Error('Use complete with verification evidence and affected-feature acknowledgements.');const affected=option('affected-features');result(await store.updateWork(doc.meta.id,expected,{workflow_mode:option('workflow',String(doc.meta.workflow_mode??'simple')),status:option('status',String(doc.meta.status??'draft')),affected_features:affected?affected.split(','):Array.isArray(doc.meta.affected_features)?doc.meta.affected_features as string[]:[]}));}
-  else if(command==='refresh-brief-source'){requireAgent();const {doc,expected}=await inputDoc();const planHash=option('plan-hash');if(!planHash)throw new Error('Read the current plan and supply --plan-hash.');result(await store.refreshBriefSource(doc.meta.id,expected,planHash));}
-  else if(command==='record-approval'){requireAgent();const {doc,expected}=await inputDoc();result(await store.readyBrief(doc.meta.id,expected,owner(),await ownerInstruction()));}
-  else if(command==='record-handoff'){requireAgent();const {doc,expected}=await inputDoc();result(await store.recordHandoff(doc.meta.id,expected,option('revision'),owner(),await ownerInstruction()));}
   else if(command==='complete'){requireAgent();const {doc,expected}=await inputDoc();const state=option('verification');const instruction=state==='accepted_limitations'?await ownerInstruction():undefined;const featureFile=option('feature-updates-file');const updates=featureFile?JSON.parse(await fs.readFile(path.resolve(featureFile),'utf8')):[];result(await store.finishWork(doc.meta.id,expected,state,instruction,updates));}
   else if(command==='review'){
     const action=args[1],id=args[2];

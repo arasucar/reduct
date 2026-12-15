@@ -2,7 +2,6 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { compareLines } from './compare.js';
 import {
   planTemplate,
@@ -10,14 +9,13 @@ import {
   recordTemplate,
   workTemplate,
   bugTemplate,
-  briefTemplate,
   briefingOwnerInstruction,
   briefingRevisionNote,
   briefingReporting,
 } from './templates.js';
-import { inspectBrief, summarizeWork } from './workflow.js';
-import { planText, markdownSection, briefPrepared } from './document-content.js';
-import { closedWorkStatuses } from './tree.js';
+import { summarizeWork } from './workflow.js';
+import { planText, markdownSection } from './document-content.js';
+import { archivedTypes, closedWorkStatuses } from './tree.js';
 import { recordIndex, readableRecord, currentRecord, contextSize, section } from './agent-output.js';
 import {
   appendMessage,
@@ -224,10 +222,12 @@ export class Store {
       throw new Problem('This is archived evidence. Update its parent Bug instead.');
     if (['review', 'snapshot'].includes(doc.meta.type))
       throw new Problem('Use review actions; revision snapshots are read-only.');
+    if (archivedTypes.includes(doc.meta.type))
+      throw new Problem('This is an archived record from an earlier Reduct version. Update its Work instead.');
     if (typeof body !== 'string' || body.length > 200000) throw new Problem('Invalid document body');
     const meta = { ...doc.meta };
     if (
-      (['plan', 'implementation'].includes(meta.type) ||
+      (meta.type === 'plan' ||
         (['work', 'bug'].includes(meta.type) && planText(doc) !== markdownSection(body, ['plan']))) &&
       body !== doc.body
     ) {
@@ -237,9 +237,6 @@ export class Store {
         !['in_progress', 'awaiting_verification'].includes(String(meta.status))
       )
         meta.status = 'draft';
-      delete meta.approved_by;
-      delete meta.approved_at;
-      delete meta.approved_body_hash;
     }
     await this.write(doc.path, encode(meta, body), expected);
     return this.get(id);
@@ -271,8 +268,12 @@ export class Store {
   async create(type: string, title: string, parentId?: string, workKind = 'enhancement', workflowMode = 'simple') {
     if (type === 'bug_document')
       throw new Problem('Bug documentation belongs in the Bug record. Separate bug documents are no longer created.');
+    if (archivedTypes.includes(type))
+      throw new Problem(
+        'Analysis and implementation briefs are no longer separate records. Write them as sections of the Work; Copy for implementation copies its Plan.',
+      );
     if (
-      !['module', 'feature', 'bug', 'work', 'plan', 'analysis', 'implementation'].includes(type) ||
+      !['module', 'feature', 'bug', 'work', 'plan'].includes(type) ||
       typeof title !== 'string' ||
       !title.trim() ||
       title.length > 160
@@ -283,8 +284,6 @@ export class Store {
       bug: ['feature'],
       work: ['module'],
       plan: ['work'],
-      analysis: ['work'],
-      implementation: ['work'],
     };
     let parent = parentId ? await this.get(parentId) : undefined;
     // Older callers may supply a Feature; keep it as a link and use its Module as home.
@@ -304,7 +303,7 @@ export class Store {
         .slice(0, 70) || 'untitled';
     let relative: string;
     if (type === 'module') relative = `modules/${slug}/module.md`;
-    else if (type === 'plan' || type === 'analysis' || type === 'implementation')
+    else if (type === 'plan')
       relative = path.join(path.dirname(parent!.path), `${type}.md`);
     else
       relative = path.join(
@@ -316,26 +315,6 @@ export class Store {
     const id = `${type.toUpperCase()}-${randomUUID()}`;
     let body = type === 'plan' ? planTemplate(title) : recordTemplate(title, type);
     if (type === 'plan' && parent?.meta.workflow_mode === 'simple') body = simplePlanTemplate(title);
-    let source: Record<string, unknown> = {};
-    if (type === 'implementation') {
-      const plan =
-        (await this.load()).docs.find(
-          d => d.meta.type === 'plan' && d.meta.status !== 'superseded' && d.meta.parent === parentId,
-        ) ?? (parent && markdownSection(parent.body, ['plan']) ? parent : undefined);
-      if (!plan) throw new Problem('Write the Plan section in this work document first.');
-      const version = await this.snapshot(plan.meta.id, plan.hash, 'brief_preparation');
-      source = { source_plan: plan.meta.id, source_revision_id: version.meta.id, source_plan_hash: plan.hash };
-      const features = summarizeWork(parent!, (await this.load()).docs).affectedFeatureIds;
-      const state = await this.load();
-      const reporting = [
-        `Work: ${path.join(this.root, parent!.path)} (${parent!.meta.id})`,
-        ...features.map(id => {
-          const feature = state.docs.find(d => d.meta.id === id)!;
-          return `Feature: ${path.join(this.root, feature.path)} (${id})`;
-        }),
-      ].join('\n');
-      body = briefTemplate(title, reporting, path.join(this.root, 'agent/README.md'));
-    }
     if (type === 'work') body = workTemplate(title);
     if (type === 'bug') body = bugTemplate(title);
     await this.write(
@@ -355,7 +334,6 @@ export class Store {
                 ...(homeFeature ? { affected_features: [homeFeature.meta.id] } : {}),
               }
             : {}),
-          ...source,
         },
         body,
       ),
@@ -539,39 +517,6 @@ export class Store {
     await this.snapshot(id, updated.hash, 'submitted_for_review');
     return updated;
   }
-  async readyBrief(id: string, expected: string, author: Identity, ownerInstruction?: string) {
-    const doc = await this.get(id);
-    if (doc.meta.type !== 'implementation' || !identityValid(author))
-      throw new Problem('Choose an implementation brief and author profile.');
-    if (doc.hash !== expected) throw new Problem('Brief changed; reload before approving.', 409);
-    if (/\[Write (settled behavior|concrete tasks|verification criteria|agreed scope) here\.\]/.test(doc.body))
-      throw new Problem('Fill in settled behavior, tasks, scope, and acceptance criteria before handoff.');
-    const revision = await this.get(String(doc.meta.source_revision_id));
-    if (revision.meta.type !== 'snapshot' || revision.meta.parent !== doc.meta.source_plan)
-      throw new Problem('Brief has no valid source review version.');
-    if (inspectBrief(doc, (await this.load()).docs).drift !== 'current')
-      throw new Problem('The plan changed. Reconcile the brief and update its source version before handoff.');
-    const meta = {
-      ...doc.meta,
-      status: 'ready_for_handoff',
-      approved_by: author,
-      approved_at: new Date().toISOString(),
-      approved_body_hash: hash(doc.body),
-      ...(ownerInstruction
-        ? {
-            owner_decision: {
-              instruction: ownerInstruction,
-              channel: 'direct_agent_conversation',
-              recorded_by: this.agentName ?? 'agent',
-            },
-          }
-        : {}),
-    };
-    await this.write(doc.path, encode(meta, doc.body), expected);
-    const updated = await this.get(id);
-    await this.snapshot(id, updated.hash, 'manual_handoff_approval');
-    return updated;
-  }
   async compare(id: string, revision: string) {
     const [current, previous] = await Promise.all([this.get(id), this.get(revision)]);
     if (
@@ -641,69 +586,6 @@ export class Store {
     );
     return this.get(id);
   }
-  async refreshBriefSource(id: string, expected: string, expectedPlanHash: string) {
-    const brief = await this.get(id);
-    if (brief.meta.type !== 'implementation' || brief.hash !== expected)
-      throw new Problem('Brief changed. Reload before updating its source.', 409);
-    const plan = await this.get(String(brief.meta.source_plan));
-    if (
-      !(
-        (plan.meta.type === 'plan' && plan.meta.parent === brief.meta.parent) ||
-        (['work', 'bug'].includes(plan.meta.type) && plan.meta.id === brief.meta.parent)
-      ) ||
-      plan.hash !== expectedPlanHash
-    )
-      throw new Problem('Plan changed. Read it before updating the source.', 409);
-    await this.snapshot(id, brief.hash, 'before_source_reconciliation');
-    const version = await this.snapshot(plan.meta.id, plan.hash, 'brief_source_reconciliation');
-    const meta: Meta = {
-      ...brief.meta,
-      status: 'draft',
-      source_revision_id: version.meta.id,
-      source_plan_hash: plan.hash,
-    };
-    delete meta.approved_by;
-    delete meta.approved_at;
-    delete meta.approved_body_hash;
-    await this.write(brief.path, encode(meta, brief.body), expected);
-    return this.get(id);
-  }
-  async recordHandoff(id: string, expected: string, revisionId: string, author: Identity, ownerInstruction?: string) {
-    const work = await this.get(id);
-    if (!['work', 'bug'].includes(work.meta.type) || work.hash !== expected)
-      throw new Problem('Work item changed. Reload before recording the handoff.', 409);
-    if (!identityValid(author)) throw new Problem('An owner profile is required.');
-    const version = await this.get(revisionId);
-    const brief = await this.get(String(version.meta.parent));
-    if (
-      version.meta.type !== 'snapshot' ||
-      brief.meta.type !== 'implementation' ||
-      brief.meta.parent !== id ||
-      !briefPrepared(version)
-    )
-      throw new Problem('Choose a saved brief with complete instructions from this work item.');
-    const record = {
-      revision_id: revisionId,
-      at: new Date().toISOString(),
-      by: author,
-      ...(ownerInstruction ? { owner_instruction: ownerInstruction, recorded_by: this.agentName ?? 'agent' } : {}),
-    };
-    await this.write(
-      work.path,
-      encode(
-        {
-          ...work.meta,
-          handoff_revision_id: revisionId,
-          handoff_at: record.at,
-          handoff_by: author,
-          handoffs: [...(Array.isArray(work.meta.handoffs) ? work.meta.handoffs : []), record],
-        },
-        work.body,
-      ),
-      expected,
-    );
-    return this.get(id);
-  }
   async finishWork(
     id: string,
     expected: string,
@@ -763,20 +645,12 @@ export class Store {
     const focus = await this.get(id);
     if (expected && focus.hash !== expected)
       throw new Problem('This document changed. Refresh before copying its briefing.', 409);
-    if (focus.meta.type === 'implementation') {
-      const source = await this.get(String(focus.meta.source_revision_id));
-      const assessment = inspectBrief(focus, (await this.load()).docs);
-      const ready = briefPrepared(focus) && assessment.drift === 'current';
-      const driftNote =
-        assessment.drift !== 'current'
-          ? 'The plan changed or its source is missing. Reconcile the brief before execution.\n\n'
-          : '';
+    if (archivedTypes.includes(focus.meta.type))
       return {
         hash: focus.hash,
         openThreads: 0,
-        text: `# ${ready ? 'Implementation handoff' : 'Draft implementation brief — review only'}: ${focus.meta.title}\n\n${driftNote}${ready ? 'Implement these instructions when the owner manually hands this brief to you for implementation. No separate approval record is required.' : 'Do not execute this draft. Its content is incomplete or its source needs updating.'}\n\nBrief file: ${path.join(this.root, focus.path)}\nBrief hash: ${focus.hash}\nSource review version: ${path.join(this.root, source.path)}\n\n${focus.body}`,
+        text: `# Archived ${focus.meta.type} record: ${focus.meta.title}\n\nThis record is kept from an earlier Reduct version and is read-only. The current Plan lives in its Work.\n\nFile: ${path.join(this.root, focus.path)}\nHash: ${focus.hash}\n\n${focus.body}`,
       };
-    }
     if (focus.meta.type === 'review') throw new Problem('Choose the feature or plan instead of a review thread');
     const state = await this.load();
     const primary = focus.meta.type === 'snapshot' ? await this.get(focus.meta.parent!) : focus;
@@ -873,58 +747,15 @@ export class Store {
     const doc = await this.get(id);
     if (expected && expected !== doc.hash)
       throw new Problem('This document changed. Refresh before copying its briefing.', 409);
-    if (doc.meta.type === 'implementation') {
-      const docs = (await this.load()).docs;
-      const assessment = inspectBrief(doc, docs);
-      const ready = briefPrepared(doc) && assessment.drift === 'current';
-      const versions = docs.filter(d => d.meta.type === 'snapshot' && d.meta.parent === id);
-      const evidenceMetadata = (meta: Meta) =>
-        Object.fromEntries(
-          Object.entries(meta).filter(
-            ([key]) =>
-              ![
-                'id',
-                'type',
-                'parent',
-                'source_type',
-                'source_path',
-                'source_hash',
-                'snapshot_reason',
-                'retained_at',
-                'updated_by',
-                'updated_at',
-                'update_reason',
-              ].includes(key),
-          ),
-        );
-      const revision = ready
-        ? (versions.find(d => d.meta.source_hash === doc.hash) ??
-          versions.find(
-            d =>
-              d.meta.source_type === doc.meta.type &&
-              d.body === doc.body &&
-              (!d.meta.source_path || d.meta.source_path === doc.path) &&
-              isDeepStrictEqual(evidenceMetadata(d.meta), evidenceMetadata(doc.meta)),
-          ))
-        : undefined;
+    if (archivedTypes.includes(doc.meta.type))
       return {
         hash: doc.hash,
         openThreads: 0,
         text: [
-          ready
-            ? `Implement ${doc.meta.title} when the owner manually hands you this brief for implementation. No separate approval record is required.`
-            : `Review the draft implementation brief for ${doc.meta.title}. Do not execute this draft.`,
-          `Documentation workspace: ${this.root}`,
-          `Read the application AGENTS.md and ${path.join(this.root, 'agent/README.md')}.`,
-          `Brief: ${path.join(this.root, doc.path)} (${doc.meta.id})`,
-          ...(revision ? [`Saved version: ${path.join(this.root, revision.path)} (${revision.meta.id})`] : []),
-          `Brief hash: ${doc.hash}`,
-          ready
-            ? 'Update the work outcome, verification results, and affected feature records when finished.'
-            : '[Add your review request here.]',
+          `Archived ${doc.meta.type} record (read-only): ${path.join(this.root, doc.path)} (${doc.meta.id})`,
+          `Its current Plan lives in ${doc.meta.parent}.`,
         ].join('\n'),
       };
-    }
     const detailed = await this.briefing(id, expected);
     return {
       hash: doc.hash,

@@ -11,7 +11,7 @@ Getting started
   help, --help               Show this reference
 
 Read and validate
-  check                      Validate workspace records
+  check                      Validate records; warn about unsettled Plans
   guide [TOPIC]              Read agent instructions (default: compact guide)
                              Topics: reference, mapping, roles, workflow, planning-procedure,
                                      completion, formatting, commands
@@ -32,7 +32,7 @@ Read and validate
 Agent commands (require --agent NAME)
   sync                       Update managed guides and migrate legacy Work homes
   create TYPE --title TITLE [--parent ID]
-                             Types: module, feature, bug, work, analysis, implementation
+                             Types: module, feature, bug, work
                              Work home: Module (--parent MODULE-ID); link affected Features separately
                              Bug home: Feature; report, investigation, fix, and verification stay in the Bug
                              Work: --work-kind enhancement|investigation|maintenance
@@ -46,9 +46,6 @@ Agent commands (require --agent NAME)
                  [--affected-features ID,ID]
   update-bug ID --hash HASH --status STATE [--affected-features ID,ID]
                              Track a bug directly; complete uses the same evidence checks
-  refresh-brief-source ID --hash HASH --plan-hash HASH
-  record-approval ID --hash HASH --owner-instruction-file PATH
-  record-handoff ID --hash HASH --revision REV --owner-instruction-file PATH
   complete ID --hash HASH --verification passed|pending|accepted_limitations
               --feature-updates-file PATH
               [--owner-instruction-file PATH]

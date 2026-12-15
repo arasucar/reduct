@@ -286,12 +286,11 @@ h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size
 .workflow-card strong { font-size: 12px; display: block; margin-bottom: 6px; }
 .workflow-card .document-link { display: block; text-align: left; font-size: 12px; }
 .workflow-card p { font-size: 11px; color: rgb(146, 159, 130); line-height: 1.7; margin: 4px 0px; }
-.drift-warning { padding: 16px; border-width: 1px 1px 1px 3px; border-style: solid; border-color: rgb(229, 210, 171) rgb(229, 210, 171) rgb(229, 210, 171) rgb(182, 141, 70); border-image: none; border-radius: 6px; background: rgb(250, 242, 223); color: rgb(138, 104, 49); margin: 20px 0px; font-size: 12px; line-height: 1.7; }
-.drift-warning .button { margin: 8px 8px 0px 0px; }
-.drift-warning small { display: block; word-break: break-all; }
-.handoff-summary { padding: 14px; background: rgb(240, 245, 235); border: 1px solid rgb(221, 230, 209); border-radius: 6px; font-size: 12px; line-height: 1.7; margin: 20px 0px; }
-.handoff-summary small { display: block; font-size: 10px; overflow-wrap: anywhere; color: rgb(138, 152, 123); }
-.handoff-summary .document-link { display: block; margin-top: 10px; }
+.handoff-warnings { padding: 16px 18px; border-width: 1px 1px 1px 3px; border-style: solid; border-color: rgb(229, 210, 171) rgb(229, 210, 171) rgb(229, 210, 171) rgb(182, 141, 70); border-radius: 6px; background: rgb(250, 242, 223); color: rgb(138, 104, 49); margin: 20px 0px 28px; font-size: 12px; line-height: 1.7; }
+.handoff-warnings p { margin: 4px 0 10px; }
+.handoff-warnings-label { display: block; margin-top: 12px; font-weight: 550; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.handoff-warnings ul { margin: 4px 0 0; padding-left: 18px; }
+.handoff-warnings li + li { margin-top: 4px; }
 .overview-questions { padding: 15px; border: 1px solid rgb(224, 229, 214); border-radius: 6px; margin: 22px 0px; line-height: 1.8; font-size: 12px; }
 .overview-questions summary { font-weight: 550; cursor: pointer; }
 .hint { font-size: 11px; color: rgb(141, 155, 123); line-height: 1.7; }
@@ -319,7 +318,7 @@ h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size
   .workflow-card .button { margin-left: 40px; }
   .overview-heading { align-items: flex-start; }
 }
-.content-grid.overview-layout{grid-template-columns:1fr}.work-overview{max-width:1000px}.handoff-summary select{display:block;width:100%;margin:8px 0 12px;padding:9px;border:1px solid #d9e2ce;border-radius:5px;background:white}.handoff-summary label{display:block;margin-top:12px;font-size:11px}
+.content-grid.overview-layout{grid-template-columns:1fr}.work-overview{max-width:1000px}
 
 .reading-update{padding:12px 36px;background:#f1f4e9;border-bottom:1px solid #dfe6d5;font-size:11px;color:#718359}.document-attribution{padding:12px 36px;font-size:10px;color:#8a987a;background:#fafbf6;border-bottom:1px solid #e5eadd}.document-attribution span{display:block;margin-top:5px}.owner-decision{padding:14px;margin:18px 0;border:1px solid #dce4d2;border-radius:6px;font-size:12px}.owner-decision summary{cursor:pointer;font-weight:550}.owner-decision blockquote{font-size:12px;line-height:1.8;color:#758363;margin:12px 0}.owner-decision small{font-size:10px;color:#97a487}
 
@@ -337,7 +336,6 @@ h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size
 .document-details summary { cursor: pointer; width: fit-content; }
 .document-details .file-path { margin: 10px 0 6px; }
 .saved-version-note { padding: 12px 0; margin-bottom: 16px; color: rgb(106, 124, 87); font-size: 12px; }
-.brief-preparation { display: block; margin-top: 6px; color: rgb(137, 149, 119); }
 
 .embedded-plan { margin: 24px 0; line-height: 1.7; font-size: 13px; }
 .embedded-plan h2 { font-size: 20px; }

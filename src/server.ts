@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Store } from './store.js';
-import { inspectBrief, summarizeWork } from './workflow.js';
+import { summarizeWork } from './workflow.js';
 import { anchor, messages, Problem } from './model.js';
 
 export async function serve(store: Store, port = 4310) {
@@ -31,8 +31,7 @@ export async function serve(store: Store, port = 4310) {
           return { ...d, messages: messages(d), anchor: target ? anchor(target,d) : { state: 'outdated' } };
         });
         const workOverviews=Object.fromEntries(state.docs.filter(d=>['work','bug'].includes(d.meta.type)).map(d=>[d.meta.id,summarizeWork(d,state.docs)]));
-        const briefStates=Object.fromEntries(state.docs.filter(d=>d.meta.type==='implementation').map(d=>[d.meta.id,inspectBrief(d,state.docs)]));
-        return json(res, 200, { ...state, workOverviews, briefStates, threads, identity: store.gitIdentity(), repo: store.repo, role:'reader', token });
+        return json(res, 200, { ...state, workOverviews, threads, identity: store.gitIdentity(), repo: store.repo, role:'reader', token });
       }
       if (url.pathname.startsWith('/api/') && req.method === 'POST') {
         if (req.headers['x-reduct-token'] !== token) throw new Problem('Invalid write session', 403);

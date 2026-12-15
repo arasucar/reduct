@@ -65,11 +65,34 @@ Describe this ${type}.
 Record uncertainty and surrounding dependencies.
 `;
 
+/** Template placeholder paragraphs; a Plan section that still holds one is not settled yet. */
+export const placeholders = [
+  'State the problem and desired observable result.',
+  'Describe essential behavior and exclusions.',
+  'Record settled answers here.',
+  'Describe how the result will be checked.',
+  'Describe the actual behavior, expected result, and reproduction steps or evidence.',
+  'Describe the fix scope and what must stay unchanged.',
+];
+
+// Owner-directed text belongs only in "Open questions"; Copy for implementation strips that subsection.
+const settledPlanTail = `### Decisions
+
+Record settled answers here.
+
+### Acceptance
+
+Describe how the result will be checked.
+
+### Open questions
+
+None.`;
+
 export const workTemplate = (title: string) => `# ${title.trim()}
 
 ## Current status
 
-Not started. Next: clarify essential behavior, then implement the authorized scope.
+Not started.
 
 ## Plan
 
@@ -79,22 +102,16 @@ State the problem and desired observable result.
 
 ### Scope and expected result
 
-Describe essential behavior, success criteria, and exclusions.
+Describe essential behavior and exclusions.
 
-### Decisions
-
-Record settled rules once; reference shared decisions by record ID and section.
-
-### Open questions
-
-None. Add only material questions; identify blocked scope and continue independent work.
+${settledPlanTail}
 `;
 
 export const bugTemplate = (title: string) => `# ${title.trim()}
 
 ## Current status
 
-Reported. Next: reproduce the problem and implement the authorized fix.
+Reported.
 
 ## Report
 
@@ -102,7 +119,11 @@ Describe the actual behavior, expected result, and reproduction steps or evidenc
 
 ## Plan
 
-Describe the fix scope and success criteria. Keep decisions and material questions here.
+### Fix scope
+
+Describe the fix scope and what must stay unchanged.
+
+${settledPlanTail}
 
 ## Implementation outcome
 
@@ -113,36 +134,11 @@ Not reported.
 Not reported.
 `;
 
-export const briefTemplate = (title: string, reporting: string, agentGuide: string) => `# ${title.trim()}
-
-## Accepted behavior
-
-[Write settled behavior here.]
-
-## Implementation tasks
-
-[Write concrete tasks here.]
-
-## Acceptance criteria
-
-[Write verification criteria here.]
-
-## Scope and exclusions
-
-[Write agreed scope here.]
-
-## Verification and reporting
-
-${reporting}
-
-Read the application repository's AGENTS.md and ${agentGuide}. Follow its validation restrictions. When implementation starts, set the linked Work to in_progress. Record delivered changes and actual checks in that Work, and create or update affected Feature records to describe delivered behavior, linking new records to the Work. Missing or incomplete Feature documentation does not block starting implementation. Keep verification checklists out of feature pages. Report deviations and unresolved checks; complete Work only through the documented completion workflow. Ask the owner only when a discovery materially changes scope or essential behavior, risks data, or creates a costly commitment. Continue independent scope while a blocker is open. Use initial implementation, owner testing, feedback, and targeted adjustments to refine reversible details.
-`;
-
 export const briefingOwnerInstruction = `## Owner instruction
 
 [Add your intention or request here before sending.]
 
-The owner manually hands the Implementation brief to an implementation agent. This planning context does not authorize implementation. If the owner requests planning, inspect the sources and address comments without changing application code. Implementation agents receive a separate implementation brief after the owner settles instructions; do not use this plan as an execution brief.`;
+This planning context does not authorize implementation. The owner hands settled Plans to an implementation agent with Copy for implementation.`;
 
 export const briefingRevisionNote = `## Revision note
 

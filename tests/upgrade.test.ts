@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { initFixture as init } from './helpers.js';
+import { initFixture as init, legacyRecord } from './helpers.js';
 import {syncWorkspace} from '../src/upgrade.js';
 import {hash} from '../src/model.js';
 import {version} from '../src/version.js';
@@ -91,7 +91,7 @@ test('sync reparents legacy Feature-owned Work without moving documents or rewri
   const {encode}=await import('../src/model.js');
   const relative=path.join(path.dirname(feature.path),'work','repair','work.md');
   await store.write(relative,encode({schema_version:1,id:'WORK-legacy',type:'work',title:'Repair',parent:feature.meta.id,status:'in_progress',affected_features:[other.meta.id]},'# Repair\n\n## Plan\nAgreed behavior.\n'),null);
-  const work=await store.get('WORK-legacy');const analysis=await store.create('analysis','Evidence',work.meta.id);
+  const work=await store.get('WORK-legacy');const analysis=await legacyRecord(store,'analysis','Evidence',work.meta.id);
   const snapshot=await store.snapshot(work.meta.id,work.hash);
   const review=await store.comment(work.meta.id,work.hash,'Explain this.','',{name:'Owner',email:'owner@example.test'});
   const before=[feature,other,analysis,snapshot,review].map(d=>({id:d.meta.id,path:d.path,hash:d.hash}));

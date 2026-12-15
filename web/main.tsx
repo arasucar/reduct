@@ -12,14 +12,12 @@ import { WorkContext, AffectedFeatures } from './WorkContext';
 import { useDocumentRouter, type Route } from './router';
 import { Notifications, actionableNotifications, type Notification } from './Notifications';
 import { visibleTreeRecords, closedWorkStatuses, bugsAffectingFeature } from '../src/tree';
-import type { BriefState, WorkOverview as WorkSummary } from '../src/workflow';
-import { briefPrepared } from '../src/document-content';
+import { handoffText, handoffWarnings, hasHandoffWarnings, type WorkOverview as WorkSummary } from '../src/workflow';
 import { selectedPassage } from './passageSelection';
 
 type Thread = Doc & { messages: (Message & { body: string })[]; anchor: { state: string } };
 type Workspace = {
   workOverviews?: Record<string, WorkSummary>;
-  briefStates?: Record<string, BriefState>;
   docs: Doc[];
   threads: Thread[];
   errors: string[];
@@ -110,24 +108,9 @@ function App() {
   }, [selected, tab, focusThread]);
   const doc = workspace?.docs.find(d => d.meta.id === selected);
   const workOverview = workspace?.workOverviews?.[selected];
-  const briefState = workspace?.briefStates?.[selected];
-  const prepared = doc?.meta.type === 'implementation' ? briefPrepared(doc) : true;
-  const sourcePlan = workspace?.docs.find(d => d.meta.id === doc?.meta.source_plan);
-  const info = doc
-    ? !prepared
-      ? {
-          label: 'Not prepared',
-          meaning: 'Implementation instructions have not been written.',
-          next: 'Your planning agent prepares the brief after the plan’s decisions are settled.',
-        }
-      : statusInfo(
-          workOverview
-            ? { ...doc.meta, status: workOverview.stage }
-            : briefState && briefState.drift !== 'current'
-              ? { ...doc.meta, status: 'brief_needs_update' }
-              : doc.meta,
-        )
-    : null;
+  const info = doc ? statusInfo(workOverview ? { ...doc.meta, status: workOverview.stage } : doc.meta) : null;
+  const copyable = !!doc && ['work', 'bug', 'implementation'].includes(doc.meta.type);
+  const warnings = doc && ['work', 'bug'].includes(doc.meta.type) ? handoffWarnings(doc) : undefined;
   const viewTab = tab;
   useEffect(() => {
     if (!doc || !workspace) return;
@@ -161,7 +144,7 @@ function App() {
     setSeenReplies(seen);
     localStorage.setItem(`reduct-seen-replies:${workspace.repo}`, JSON.stringify(seen));
   }, [workspace?.repo]);
-  const notifications = actionableNotifications(workspace?.docs ?? [], workspace?.briefStates ?? {}, seenReplies);
+  const notifications = actionableNotifications(workspace?.docs ?? [], seenReplies);
   function markReplyRead(threadId: string, replyId: string) {
     if (!workspace) return;
     setSeenReplies(current => {
@@ -214,14 +197,15 @@ function App() {
     }
   }
   async function copyImplementation() {
-    if (doc?.meta.type !== 'implementation') return;
+    if (!doc || !workspace || !copyable) return;
+    const text = handoffText(doc, workspace.docs);
     setError('');
     setNotice('');
     try {
-      await navigator.clipboard.writeText(doc.body);
-      setNotice('Implementation brief copied.');
+      await navigator.clipboard.writeText(text);
+      setNotice(doc.meta.type === 'implementation' ? 'Archived brief copied.' : 'Plan copied for implementation.');
     } catch {
-      setCopyText(doc.body);
+      setCopyText(text);
     }
   }
   function startComment(quote = selection) {
@@ -468,18 +452,14 @@ function App() {
                   <div className="eyebrow">
                     <Icon name={isBugLinked(doc) ? 'bug' : doc.meta.type} />
                     {typeLabels[doc.meta.type] ?? doc.meta.type}
-                    {doc.meta.type !== 'implementation' && (
-                      <>
-                        <span>·</span>
-                        <span className="status-chip" title={info?.meaning}>
-                          {info?.label}
-                        </span>
-                      </>
-                    )}
+                    <span>·</span>
+                    <span className="status-chip" title={info?.meaning}>
+                      {info?.label}
+                    </span>
                   </div>
                   <h1>{doc.meta.title}</h1>
                 </div>
-                {doc.meta.type === 'implementation' && (
+                {copyable && (
                   <div className="header-actions">
                     <button className="button" disabled={busy} onClick={copyImplementation}>
                       Copy for implementation
@@ -533,18 +513,27 @@ function App() {
                         </button>
                       </div>
                     )}
-                    {doc.meta.type === 'implementation' && briefState && briefState.drift !== 'current' && (
-                      <div className="drift-warning" role="status">
-                        <strong>Brief needs updating</strong>
-                        <p>
-                          {briefState.drift === 'missing'
-                            ? 'The source plan or saved version is missing. Ask your planning agent to restore it.'
-                            : 'The plan changed after this brief was prepared. Ask your planning agent to update the instructions before implementation.'}
-                        </p>
-                        {sourcePlan && (
-                          <button className="button" onClick={() => choose(sourcePlan.meta.id)}>
-                            Read current plan
-                          </button>
+                    {warnings && hasHandoffWarnings(warnings) && (
+                      <div className="handoff-warnings" role="status">
+                        <strong>Not settled yet</strong>
+                        <p>Copy for implementation still works. These parts of the Plan may confuse the implementation agent.</p>
+                        {warnings.openQuestions && (
+                          <>
+                            <span className="handoff-warnings-label">Open questions (not copied)</span>
+                            <Markdown remarkPlugins={[remarkGfm]}>{warnings.openQuestions}</Markdown>
+                          </>
+                        )}
+                        {!!warnings.placeholders.length && (
+                          <>
+                            <span className="handoff-warnings-label">Template text still in the Plan</span>
+                            <ul>{warnings.placeholders.map(line => <li key={line}>{line}</li>)}</ul>
+                          </>
+                        )}
+                        {!!warnings.flagged.length && (
+                          <>
+                            <span className="handoff-warnings-label">Uncertain wording that will be copied</span>
+                            <ul>{warnings.flagged.map(line => <li key={line}>{line}</li>)}</ul>
+                          </>
                         )}
                       </div>
                     )}
@@ -782,7 +771,7 @@ function App() {
       {!!copyText && (
         <div className="modal-backdrop">
           <div className="modal briefing-modal">
-            <h2>Implementation brief</h2>
+            <h2>Copy for implementation</h2>
             <p>Your browser could not copy automatically. Select and copy the document below.</p>
             <textarea
               aria-label="Implementation brief content"

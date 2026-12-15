@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { compareLines } from '../src/compare.js';
-import { initFixture as init } from './helpers.js';
+import { initFixture as init, legacyRecord } from './helpers.js';
 import { serve } from '../src/server.js';
 
 test('line comparison is lossless for edits, duplicates, blank lines and large documents',()=>{
@@ -27,7 +27,7 @@ test('comparison and briefing select the right plan revision, preserve open feed
   const feature=await store.create('feature','Media','MODULE-alpha');
   const work=await store.create('work','Deletion',feature.meta.id);
   const plan=await store.create('plan','Deletion plan',work.meta.id);
-  const analysis=await store.create('analysis','Evidence',work.meta.id);
+  const analysis=await legacyRecord(store,'analysis','Evidence',work.meta.id);
   const snapshot=await store.snapshot(plan.meta.id,plan.hash);
   const current=await store.saveBody(plan.meta.id,plan.body+'\nKeep global media.\n',plan.hash);
   const review=await store.comment(plan.meta.id,current.hash,'Check Calendar constraints.','', {name:'Owner',email:'owner@example.test'});
