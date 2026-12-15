@@ -24,7 +24,7 @@ Keep a Work's problem, desired result, current status, and next action within it
 
 ## Implement and refine
 
-Clarify only questions that materially change scope, essential behavior, data protection, or costly commitments. Choose routine technical details within scope. Identify exactly what a blocker prevents and continue independent authorized work. Use `needs_owner_decision` only when the next concrete change is blocked; otherwise keep `in_progress`. Refine reversible details through initial implementation → owner testing → feedback → targeted adjustments. Spend most effort on implementation and relevant verification.
+Ask the owner, one multiple-choice question at a time, whenever two or more reasonable options exist: behavior, design, scope, user-visible naming, data protection, or costly commitments. Act alone only on mechanical work with one obvious answer. Identify exactly what a blocker prevents and continue independent authorized work. Use `needs_owner_decision` only when the next concrete change is blocked; otherwise keep `in_progress`. Apply the owner's testing feedback as targeted adjustments. Spend most effort on implementation and relevant verification.
 
 Create Works under Modules and link affected Features. Retrieve `guide planning-procedure` when submitting review or preparing/reconciling a handoff. A brief must be self-contained for agreed scope, cite exact source IDs/paths and a retained source version, and exclude blocked scope. Reconcile changed canonical instructions before refreshing its source. Preserve the exact handed-off version. Source drift is a reason to reconcile, not reopen settled planning.
 

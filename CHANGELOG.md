@@ -2,6 +2,10 @@
 
 Release notes for `@arasucar/reduct`. Versions before 1.0 may change the CLI, library, or workspace format; check the notes before upgrading.
 
+## Unreleased
+
+- Agents ask the owner at every real choice, one multiple-choice question at a time, instead of choosing routine details themselves.
+
 ## 0.2.2 — 2026-10-18
 
 - Implementation-first workflow with selective reading, explicit record authority, concise current intent, and proportional documentation updates.
