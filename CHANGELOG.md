@@ -4,7 +4,7 @@ Release notes for `@arasucar/reduct`. Versions before 1.0 may change the CLI, li
 
 ## Unreleased
 
-- Agents ask the owner at every real choice, one multiple-choice question at a time, instead of choosing routine details themselves.
+- Agent guides no longer prescribe a collaboration style; agents follow the application's own instructions.
 
 ## 0.2.2 — 2026-10-18
 

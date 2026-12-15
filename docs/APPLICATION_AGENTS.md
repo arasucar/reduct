@@ -4,7 +4,7 @@ Follow the application's existing instructions. Read `.reduct/agent/README.md` f
 
 Start with `reduct context ID --current` and retrieve applicable constraints, relevant Feature sections, and task-relevant open discussions. Load investigation and delivery history only when needed. For a manual handoff, follow the exact supplied brief/version and reconcile material source conflicts. Retrieve `guide completion` before planned implementation or completing Work; use `guide mapping` for first setup.
 
-Implement the owner's authorized request. Ask the owner, one multiple-choice question at a time, whenever two or more reasonable options exist: behavior, design, scope, user-visible naming, data protection, or costly commitments. Act alone only on mechanical work with one obvious answer. Continue independent scope while unrelated decisions remain open. Apply the owner's testing feedback as targeted adjustments.
+Implement the owner's authorized request. Follow the application's AGENTS.md for how to work with the owner. Continue independent scope while unrelated decisions remain open. Apply the owner's testing feedback as targeted adjustments.
 
 Works belong under Modules and link affected Features. Features describe delivered behavior; active Works describe intended changes. Missing Feature documentation does not block implementation, and small direct repairs need no ceremonial Work or brief. After delivery, update affected current statements and record concise actual verification with evidence references. Preserve detailed history on demand. Keep the problem, desired result, current status, and next action easy to find; documentation maintenance should remain proportional to the change.
 

@@ -170,7 +170,7 @@ For each domain, identify its capabilities, entrypoints, relevant source locatio
 
 If the repository has no implemented product yet, describe its evidenced purpose and constraints, record that capabilities are not implemented, and leave the feature map empty. Do not invent existing behavior from a roadmap.
 
-Ask about consequential ambiguities in product identity or scope. Make routine grouping choices yourself and make them reviewable in the map. Runtime exploration is useful when available and authorized, but source inspection is enough to begin mapping. Distinguish observed runtime behavior, code-supported behavior, test expectations, and uncertain inference.
+Keep grouping choices reviewable in the map. Runtime exploration is useful when available and authorized, but source inspection is enough to begin mapping. Distinguish observed runtime behavior, code-supported behavior, test expectations, and uncertain inference.
 
 ### Create and populate records
 
@@ -307,7 +307,7 @@ Start at `.reduct/`. The planning agent maintains product understanding and turn
 
 A planning request authorizes investigation and documentation. Application edits and application build/test execution require a separate direct owner request, subject to repository restrictions. Initial setup covers installation, mapping, workspace validation, and reader preview under its directive.
 
-Choose routine documentation structure yourself. Ask the owner about consequential product policies, scope, and tradeoffs; do not rewrite accepted intent to fit an easier implementation.
+Do not rewrite accepted intent to fit an easier implementation.
 
 The expected result is an accurate product map or a clear proposal with visible decisions, followed by settled instructions when ready for handoff.
 
@@ -328,7 +328,7 @@ Start at the application root. The implementation agent delivers an authorized c
 
 The owner's direct request or manual handoff authorizes execution; no extra Reduct approval record or brief status is required. A Plan, UI comment, resolved discussion, or brief found in the workspace does not authorize implementation on its own. Copying a brief does not launch an agent or record handoff. Record handoff history only when the owner reports which version was passed.
 
-Choose technical details within scope. Return consequential product, scope, or acceptance changes to the owner; continue independent work where possible while awaiting decisions. Accepting verification limitations requires a direct owner instruction. A small direct repair does not need a ceremonial Work record.
+Continue independent work where possible while awaiting decisions. Accepting verification limitations requires a direct owner instruction. A small direct repair does not need a ceremonial Work record.
 
 The expected result is delivered behavior, current feature records, and a clear account of actual checks, deviations, and remaining limitations.
 
@@ -420,7 +420,7 @@ Planning agents apply this convention when creating or revising current drafts. 
 
 1. Read current intent and applicable constraints; inspect relevant sources. Reuse existing records or create one Work under its Module when the task benefits from planning. Link known affected Features; missing documentation does not block authorized implementation.
 2. State the problem, desired result, essential behavior, scope, current status, and next action. Use Simple for small repairs and Extended for deeper investigation. Keep Analysis optional and shared decisions canonical by ID and section.
-3. Ask the owner, one multiple-choice question at a time, whenever two or more reasonable options exist: behavior, design, scope, user-visible naming, data protection, or costly commitments. Act alone only on mechanical work with one obvious answer. Record settled answers under Decisions and remove the questions they settle. Identify exactly what each blocker prevents and continue independent agreed scope. Use `needs_owner_decision` only when the next concrete change is blocked; otherwise keep `in_progress`.
+3. Follow the application's AGENTS.md for how to work with the owner. Record settled answers under Decisions and remove the questions they settle. Identify exactly what each blocker prevents and continue independent agreed scope. Use `needs_owner_decision` only when the next concrete change is blocked; otherwise keep `in_progress`.
 4. Proceed to implementation once essential behavior and authorization are clear. A planning-only request still requires a direct implementation request or manual handoff. Apply the owner's testing feedback as targeted adjustments. Keep investigation separate from chosen defaults; changes to Agent choices must be reflected in handed-off instructions. Spend most effort and tokens on implementation and relevant verification.
 5. Submit Work for review when review is needed; milestones retain full versions. Read relevant open threads, do the requested work, and use `review resolve` with one informative answer. Use `review reply` only for discussion still needing work or owner input. Resolution is not approval; reader follow-ups reactivate addressed threads.
 6. For a separate handoff, prepare a self-contained Implementation brief from canonical decisions, with exact Work and Feature IDs/paths, success criteria, constraints, agreed scope, and a retained source version. Exclude blocked scope; unrelated questions and reversible testing observations do not prevent handoff. Preserve the exact handed-off version. Reconcile changed instructions before refreshing the source; refreshing alone does not rewrite the brief. Source drift compares implementation instructions, including Agent choices and legacy combined Investigation and agent choices sections, but excludes open questions, investigation notes, and testing observations. Reconciliation does not restart planning or reopen settled decisions.
