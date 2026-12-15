@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reduct, explained</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --surface: #ffffff;
+    --surface-2: #f3f1ec;
+    --ink: #1d1d1f;
+    --ink-2: #55555c;
+    --ink-3: #8a8a92;
+    --line: #dedbd3;
+    --accent: #3f51b5;
+    --accent-soft: #e8eaf8;
+    --owner: #b4561c;
+    --owner-soft: #fbeee4;
+    --plan: #3f51b5;
+    --plan-soft: #e8eaf8;
+    --impl: #1f7a5a;
+    --impl-soft: #e3f3ec;
+    --tool: #6b6b75;
+    --tool-soft: #efeef0;
+    --bad: #b3261e;
+    --bad-soft: #fbe9e7;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416;
+      --surface: #1c1c1f;
+      --surface-2: #242428;
+      --ink: #ececef;
+      --ink-2: #b4b4bc;
+      --ink-3: #82828c;
+      --line: #36363c;
+      --accent: #8f9cf0;
+      --accent-soft: #262a45;
+      --owner: #f0a46c;
+      --owner-soft: #3a2a1f;
+      --plan: #8f9cf0;
+      --plan-soft: #262a45;
+      --impl: #6fd0a8;
+      --impl-soft: #1b3229;
+      --tool: #a6a6b0;
+      --tool-soft: #2a2a2f;
+      --bad: #f28b82;
+      --bad-soft: #3b2220;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+  nav.toc {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 48px 24px 48px 32px; border-right: 1px solid var(--line);
+  }
+  nav.toc .brand { font-weight: 700; font-size: 18px; letter-spacing: -0.01em; margin-bottom: 4px; }
+  nav.toc .version { color: var(--ink-3); font-size: 13px; margin-bottom: 28px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
+  nav.toc li { counter-increment: toc; }
+  nav.toc a {
+    display: block; padding: 6px 10px; margin: 0 -10px; border-radius: 8px;
+    color: var(--ink-2); text-decoration: none; font-size: 14px;
+  }
+  nav.toc a::before { content: counter(toc, decimal-leading-zero); color: var(--ink-3); font: 12px var(--mono); margin-right: 10px; }
+  nav.toc a:hover { background: var(--surface-2); color: var(--ink); }
+  main { padding: 56px 64px 120px; min-width: 0; }
+  section { max-width: 980px; margin: 0 auto 88px; }
+  .hero { padding-bottom: 8px; }
+  .eyebrow { color: var(--accent); font-weight: 600; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font-size: 46px; line-height: 1.1; letter-spacing: -0.025em; margin: 12px 0 18px; }
+  h2 { font-size: 30px; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 14px; }
+  h3 { font-size: 19px; margin: 36px 0 10px; letter-spacing: -0.01em; }
+  p { margin: 0 0 16px; }
+  .lede { font-size: 20px; color: var(--ink-2); max-width: 720px; }
+  .muted { color: var(--ink-2); }
+  code, kbd { font: 0.88em var(--mono); background: var(--surface-2); padding: 1px 6px; border-radius: 5px; }
+  pre {
+    font: 13.5px/1.6 var(--mono); background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 18px 22px; overflow-x: auto; margin: 0 0 20px;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  a { color: var(--accent); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin: 28px 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+  .figure { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px 18px; margin: 24px 0 12px; overflow-x: auto; }
+  .figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  .caption { color: var(--ink-3); font-size: 13.5px; margin: 8px 4px 28px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 24px; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); font-weight: 600; }
+  .tablewrap { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; overflow-x: auto; margin-bottom: 24px; }
+  .tablewrap table { margin: 0; }
+  .tablewrap tr:last-child td { border-bottom: none; }
+  .pill { display: inline-block; font: 12px var(--mono); padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13.5px; color: var(--ink-2); margin: 0 4px 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 20px 0; }
+  .callout p:last-child { margin: 0; }
+
+  /* Handoff split */
+  .handoff { display: grid; grid-template-columns: 1fr 70px 1fr; gap: 0; align-items: stretch; margin: 24px 0 12px; }
+  .doc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; font: 13.5px/1.55 var(--mono); }
+  .doc .t { font-family: var(--sans); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); margin-bottom: 10px; font-weight: 600; }
+  .doc div.l { padding: 3px 8px; border-radius: 6px; margin: 2px 0; }
+  .doc .in { background: var(--impl-soft); }
+  .doc .out { background: var(--bad-soft); color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--bad); }
+  .doc .neutral { color: var(--ink-3); }
+  .doc .add { background: var(--accent-soft); }
+  .arrow-col { display: flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 28px; }
+
+  /* Glossary */
+  .gloss-tools { display: flex; gap: 12px; align-items: center; margin: 18px 0 22px; flex-wrap: wrap; }
+  .gloss-tools input {
+    flex: 1; min-width: 240px; font: 15px var(--sans); padding: 12px 16px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  }
+  .gloss-tools input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .letters { display: flex; flex-wrap: wrap; gap: 4px; }
+  .letters a { font: 12.5px var(--mono); text-decoration: none; padding: 4px 8px; border-radius: 6px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); }
+  dl.glossary { margin: 0; display: grid; grid-template-columns: 1fr; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .entry { display: grid; grid-template-columns: 250px 1fr; gap: 24px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+  .entry:last-child { border-bottom: none; }
+  .entry dt { font-weight: 600; }
+  .entry dt small { display: block; font-weight: 400; color: var(--ink-3); font-size: 12.5px; margin-top: 2px; }
+  .entry dd { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .entry.hidden { display: none; }
+  #gloss-empty { display: none; padding: 22px; color: var(--ink-3); }
+
+  /* SVG diagram styling */
+  svg text { font-family: var(--sans); fill: var(--ink); }
+  svg .sm { font-size: 11.5px; }
+  svg .xs { font-size: 10.5px; fill: var(--ink-2); }
+  svg .lbl { font-size: 11px; fill: var(--ink-2); }
+  svg .mono { font-family: var(--mono); font-size: 11.5px; }
+  svg .h { font-weight: 600; font-size: 13px; }
+  svg .lane-title { font-weight: 600; font-size: 12.5px; }
+  svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+  svg .owner { fill: var(--owner-soft); stroke: var(--owner); }
+  svg .plan { fill: var(--plan-soft); stroke: var(--plan); }
+  svg .impl { fill: var(--impl-soft); stroke: var(--impl); }
+  svg .tool { fill: var(--tool-soft); stroke: var(--tool); }
+  svg .bad { fill: var(--bad-soft); stroke: var(--bad); }
+  svg .lane { fill: var(--surface-2); opacity: 0.55; }
+  svg .lane-alt { fill: transparent; }
+  svg .edge { fill: none; stroke: var(--ink-3); stroke-width: 1.5; }
+  svg .edge.dash { stroke-dasharray: 5 4; }
+  svg .lifeline { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  svg .head { fill: var(--ink-3); }
+  svg .sep { stroke: var(--line); }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 28px 24px; }
+    nav.toc ol { columns: 2; }
+    main { padding: 40px 22px 80px; }
+    h1 { font-size: 36px; }
+    .entry { grid-template-columns: 1fr; gap: 4px; }
+    .handoff { grid-template-columns: 1fr; }
+    .arrow-col { transform: rotate(90deg); padding: 8px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="Contents">
+  <div class="brand">Reduct, explained</div>
+  <div class="version">@arasucar/reduct 0.3.0</div>
+  <ol>
+    <li><a href="#what">What Reduct is</a></li>
+    <li><a href="#architecture">How it fits together</a></li>
+    <li><a href="#records">The record model</a></li>
+    <li><a href="#workspace">The workspace on disk</a></li>
+    <li><a href="#lifecycle">End-to-end workflow</a></li>
+    <li><a href="#status">Work and Bug statuses</a></li>
+    <li><a href="#mapping">Mapping a product</a></li>
+    <li><a href="#planning">Planning a change</a></li>
+    <li><a href="#discussion">Discussions</a></li>
+    <li><a href="#handoff">Copy for implementation</a></li>
+    <li><a href="#completion">Completion and verification</a></li>
+    <li><a href="#writes">Safe writes and hashes</a></li>
+    <li><a href="#reading">Reading efficiently</a></li>
+    <li><a href="#sync">Upgrades and sync</a></li>
+    <li><a href="#commands">Command reference</a></li>
+    <li><a href="#source">Source layout</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- 1 -->
+<section class="hero" id="what">
+  <div class="eyebrow">Overview</div>
+  <h1>Product context, plans and discussions, kept with your code.</h1>
+  <p class="lede">Reduct is a local workspace for developers who build with AI agents. It stores a product map, change plans and review threads as Markdown in a <code>.reduct/</code> folder inside your repository. You read and comment in a local browser reader; your agents keep the records current through the <code>reduct</code> CLI.</p>
+
+  <div class="cards">
+    <div class="card"><h4>Map the product</h4><p>Modules and Features describe what already exists, with source references and explicit unknowns.</p></div>
+    <div class="card"><h4>Plan changes</h4><p>A Work record holds the requested change, its Plan, decisions and status in one document.</p></div>
+    <div class="card"><h4>Discuss in context</h4><p>Comment on a whole document or a selected passage; every comment pins the exact version it was about.</p></div>
+    <div class="card"><h4>Hand off and verify</h4><p>Copy a settled Plan to an implementation agent, then record the delivered outcome and the checks actually run.</p></div>
+  </div>
+
+  <p class="muted">Reduct never starts agents and never edits documents from the browser. You give requests directly to your agents; Reduct gives everyone a shared, versioned, reviewable record of what the product does and what is being changed. It works in any repository (Swift, JavaScript, Python, …) and adds no dependency to your application.</p>
+</section>
+
+<!-- 2 -->
+<section id="architecture">
+  <div class="eyebrow">Architecture</div>
+  <h2>How it fits together</h2>
+  <p>There are two ways into the same files. The owner uses the <strong>reader</strong>, a React app served by <code>reduct ui</code> on <code>127.0.0.1</code>, which can only read and post clarification comments. Agents use the <strong>CLI</strong>, which can create, edit and move records through their lifecycle. Both go through one <strong>Store</strong> that validates records and guards every write with a content hash.</p>
+
+  <div class="legend">
+    <span style="--c: var(--owner)">Owner</span>
+    <span style="--c: var(--plan)">Planning agent</span>
+    <span style="--c: var(--tool)">Reduct</span>
+    <span style="--c: var(--impl)">Implementation agent · your application</span>
+  </div>
+  <div class="figure">
+  <svg viewBox="0 0 1000 545" role="img" aria-label="Architecture: owner uses the browser reader, which talks to the local server and store; the owner gives requests to the planning agent and the copied Plan to the implementation agent; both agents use the CLI, which talks to the same store; only the implementation agent changes application code.">
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+
+    <rect class="box owner" x="40" y="30" width="180" height="70" rx="12"/>
+    <text class="h" x="130" y="61" text-anchor="middle">Owner (you)</text>
+    <text class="xs" x="130" y="80" text-anchor="middle">reads, comments, decides</text>
+
+    <rect class="box tool" x="40" y="170" width="180" height="70" rx="12"/>
+    <text class="h" x="130" y="200" text-anchor="middle">Browser reader</text>
+    <text class="xs" x="130" y="219" text-anchor="middle">web/ · React</text>
+
+    <rect class="box tool" x="290" y="170" width="180" height="70" rx="12"/>
+    <text class="h" x="380" y="200" text-anchor="middle">reduct ui</text>
+    <text class="xs" x="380" y="219" text-anchor="middle">src/server.ts · 127.0.0.1:4310</text>
+
+    <rect class="box tool" x="540" y="170" width="180" height="70" rx="12"/>
+    <text class="h" x="630" y="200" text-anchor="middle">Store</text>
+    <text class="xs" x="630" y="219" text-anchor="middle">src/store.ts · validation</text>
+
+    <rect class="box" x="790" y="170" width="180" height="70" rx="12"/>
+    <text class="h" x="880" y="200" text-anchor="middle">.reduct/</text>
+    <text class="xs" x="880" y="219" text-anchor="middle">Markdown + YAML frontmatter</text>
+
+    <rect class="box plan" x="290" y="330" width="180" height="70" rx="12"/>
+    <text class="h" x="380" y="360" text-anchor="middle">Planning agent</text>
+    <text class="xs" x="380" y="379" text-anchor="middle">maps · plans · answers comments</text>
+
+    <rect class="box impl" x="290" y="450" width="180" height="70" rx="12"/>
+    <text class="h" x="380" y="480" text-anchor="middle">Implementation agent</text>
+    <text class="xs" x="380" y="499" text-anchor="middle">delivers the copied Plan</text>
+
+    <rect class="box tool" x="540" y="330" width="180" height="70" rx="12"/>
+    <text class="h" x="630" y="360" text-anchor="middle">reduct CLI</text>
+    <text class="xs" x="630" y="379" text-anchor="middle">src/cli.ts · --agent NAME</text>
+
+    <rect class="box impl" x="790" y="450" width="180" height="70" rx="12"/>
+    <text class="h" x="880" y="480" text-anchor="middle">Application source</text>
+    <text class="xs" x="880" y="499" text-anchor="middle">your code, builds, tests</text>
+
+    <path class="edge" d="M130 100V170" marker-end="url(#a1)"/>
+    <text class="lbl" x="140" y="140">browse · comment</text>
+
+    <path class="edge" d="M220 205H290" marker-end="url(#a1)"/>
+    <text class="lbl" x="255" y="196" text-anchor="middle">JSON</text>
+
+    <path class="edge" d="M470 205H540" marker-end="url(#a1)"/>
+    <path class="edge" d="M720 205H790" marker-end="url(#a1)" marker-start="url(#a1)"/>
+    <text class="lbl" x="755" y="196" text-anchor="middle">hashed</text>
+
+    <path class="edge" d="M40 65H18V485H290" marker-end="url(#a1)"/>
+    <path class="edge" d="M18 365H290" marker-end="url(#a1)"/>
+    <text class="lbl" x="150" y="356" text-anchor="middle">requests · decisions</text>
+    <text class="lbl" x="150" y="476" text-anchor="middle">copied Plan (authorization)</text>
+
+    <path class="edge" d="M470 365H540" marker-end="url(#a1)"/>
+    <text class="lbl" x="505" y="356" text-anchor="middle">commands</text>
+    <path class="edge" d="M470 470H600V400" marker-end="url(#a1)"/>
+    <text class="lbl" x="535" y="462" text-anchor="middle">outcome · Features</text>
+    <path class="edge" d="M630 330V240" marker-end="url(#a1)"/>
+
+    <path class="edge" d="M470 500H790" marker-end="url(#a1)"/>
+    <text class="lbl" x="700" y="492" text-anchor="middle">changes code</text>
+
+    <text class="xs" x="380" y="270" text-anchor="middle">comments only: no edits, no</text>
+    <text class="xs" x="380" y="284" text-anchor="middle">lifecycle changes from the browser</text>
+  </svg>
+  </div>
+  <p class="caption">The reader server accepts only <code>/api/comment</code> and <code>/api/reply</code> as writes, checks the Host and Origin headers, and requires a per-session token. Everything else goes through agent commands.</p>
+</section>
+
+<!-- 3 -->
+<section id="records">
+  <div class="eyebrow">Data model</div>
+  <h2>The record model</h2>
+  <p>Every record is a Markdown file with YAML frontmatter (<code>schema_version</code>, <code>id</code>, <code>type</code>, <code>title</code>, <code>parent</code>, <code>status</code>, …). The <code>parent</code> field builds the tree; links such as <code>affected_features</code> connect records across it.</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="Record model: a Module contains Features and Works; a Feature contains Bugs; a Work links to the Features it affects; Reviews and Snapshots attach to any record.">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+
+    <rect class="box tool" x="400" y="20" width="200" height="66" rx="12"/>
+    <text class="h" x="500" y="48" text-anchor="middle">Module</text>
+    <text class="xs" x="500" y="68" text-anchor="middle">a product domain · shared constraints</text>
+
+    <rect class="box plan" x="140" y="170" width="230" height="66" rx="12"/>
+    <text class="h" x="255" y="198" text-anchor="middle">Feature</text>
+    <text class="xs" x="255" y="218" text-anchor="middle">delivered behavior · sources · unknowns</text>
+
+    <rect class="box owner" x="630" y="170" width="230" height="66" rx="12"/>
+    <text class="h" x="745" y="198" text-anchor="middle">Work</text>
+    <text class="xs" x="745" y="218" text-anchor="middle">one change · ## Plan · status · outcome</text>
+
+    <rect class="box bad" x="140" y="310" width="230" height="66" rx="12"/>
+    <text class="h" x="255" y="338" text-anchor="middle">Bug</text>
+    <text class="xs" x="255" y="358" text-anchor="middle">report · Plan · outcome · verification</text>
+
+    <rect class="box" x="560" y="310" width="170" height="66" rx="12"/>
+    <text class="h" x="645" y="338" text-anchor="middle">Review thread</text>
+    <text class="xs mono" x="645" y="358" text-anchor="middle">REVIEW-… in reviews/</text>
+
+    <rect class="box" x="760" y="310" width="170" height="66" rx="12"/>
+    <text class="h" x="845" y="338" text-anchor="middle">Snapshot</text>
+    <text class="xs mono" x="845" y="358" text-anchor="middle">REV-hash in revisions/</text>
+
+    <path class="edge" d="M460 86V128H255V170" marker-end="url(#a2)"/>
+    <path class="edge" d="M540 86V128H745V170" marker-end="url(#a2)"/>
+    <text class="lbl" x="268" y="122">parent</text>
+    <text class="lbl" x="700" y="122">parent</text>
+
+    <path class="edge" d="M255 236V310" marker-end="url(#a2)"/>
+    <text class="lbl" x="265" y="278">parent (owning Feature)</text>
+
+    <path class="edge dash" d="M630 203H370" marker-end="url(#a2)"/>
+    <text class="lbl" x="500" y="195" text-anchor="middle">affected_features</text>
+
+    <path class="edge dash" d="M720 236V310" marker-end="url(#a2)"/>
+    <path class="edge dash" d="M790 236V310" marker-end="url(#a2)"/>
+    <text class="xs" x="845" y="272">attach to any record</text>
+  </svg>
+  </div>
+  <p class="caption">Solid lines are the parent tree; dashed lines are links. Bugs can also list other affected Features and then appear on each of those Feature pages.</p>
+
+  <div class="tablewrap"><table>
+    <tr><th>Record</th><th>Lives under</th><th>Holds</th><th>ID prefix</th></tr>
+    <tr><td><strong>Module</strong></td><td>workspace root</td><td>Domain purpose, included capabilities, shared rules, boundaries, unknowns</td><td><span class="pill">MODULE-</span></td></tr>
+    <tr><td><strong>Feature</strong></td><td>Module</td><td>Delivered behavior only: users, entry points, edge cases, source references with inspected revision, unknowns</td><td><span class="pill">FEATURE-</span></td></tr>
+    <tr><td><strong>Work</strong></td><td>Module</td><td>One requested change: Current status, <code>## Plan</code>, Implementation outcome, Verification results, History</td><td><span class="pill">WORK-</span></td></tr>
+    <tr><td><strong>Bug</strong></td><td>Feature</td><td>Report, reproduction, fix Plan, progress, outcome and verification in one document</td><td><span class="pill">BUG-</span></td></tr>
+    <tr><td><strong>Review</strong></td><td>the record it discusses</td><td>A comment thread pinned to a reviewed version and optionally an exact passage</td><td><span class="pill">REVIEW-</span></td></tr>
+    <tr><td><strong>Snapshot</strong></td><td>the record it copies</td><td>An exact saved version, keyed by the content hash it was taken from</td><td><span class="pill">REV-</span></td></tr>
+    <tr><td class="muted">Analysis, Implementation brief</td><td class="muted">Work</td><td class="muted">Records from versions before 0.3.0; archived and read-only</td><td class="muted">—</td></tr>
+  </table></div>
+</section>
+
+<!-- 4 -->
+<section id="workspace">
+  <div class="eyebrow">On disk</div>
+  <h2>The workspace on disk</h2>
+  <p><code>reduct init</code> asks <em>Continue? [y/N]</em>, then creates <code>.reduct/</code> and appends a marked block to the application's <code>AGENTS.md</code>. It never overwrites an existing workspace and starts with an empty product map. Paths follow the parent tree, using slugs of the titles.</p>
+<pre><code>your-app/
+├── AGENTS.md                      <span class="muted"># your instructions + &lt;!-- reduct:application-agents --&gt; block</span>
+└── .reduct/
+    ├── README.md                  <span class="muted"># entry point: overview, links to Modules, mapping scope</span>
+    ├── AGENTS.md                  <span class="muted"># guide for agents started inside .reduct/ (planning)</span>
+    ├── tool.json                  <span class="muted"># installed version + hashes of managed guide files</span>
+    ├── agent/
+    │   ├── README.md              <span class="muted"># compact agent guide (~3 KB)</span>
+    │   └── reference/README.md    <span class="muted"># every guide topic in one file (~15 KB)</span>
+    ├── help/how-to-use.md         <span class="muted"># reader guide for the owner</span>
+    └── modules/
+        └── orders/
+            ├── module.md
+            ├── features/
+            │   └── order-tracking/
+            │       ├── feature.md
+            │       ├── bugs/late-eta/bug.md
+            │       ├── reviews/REVIEW-….md
+            │       └── revisions/REV-&lt;hash&gt;.md
+            └── work/
+                └── estimated-delivery/
+                    ├── work.md
+                    ├── reviews/…
+                    └── revisions/…</code></pre>
+  <p class="caption">A transient <code>.locks/</code> folder appears during writes. Keep temporary files outside <code>.reduct/</code>.</p>
+</section>
+
+<!-- 5 -->
+<section id="lifecycle">
+  <div class="eyebrow">Workflow</div>
+  <h2>End-to-end workflow</h2>
+  <p>Three people-shaped roles and the tool. A single agent can play both agent roles; the roles describe what it is allowed to do at that moment, not who it is.</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1070 480" role="img" aria-label="Swimlane workflow from init through mapping, planning, review, handoff, implementation and completion.">
+    <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+    <rect class="lane" x="0" y="20" width="1070" height="110"/>
+    <rect class="lane" x="0" y="240" width="1070" height="110"/>
+    <line class="sep" x1="0" y1="20" x2="1070" y2="20"/>
+    <line class="sep" x1="0" y1="130" x2="1070" y2="130"/>
+    <line class="sep" x1="0" y1="240" x2="1070" y2="240"/>
+    <line class="sep" x1="0" y1="350" x2="1070" y2="350"/>
+    <line class="sep" x1="0" y1="460" x2="1070" y2="460"/>
+    <text class="lane-title" x="16" y="72">Owner</text>
+    <text class="lane-title" x="16" y="182">Planning</text><text class="lane-title" x="16" y="198">agent</text>
+    <text class="lane-title" x="16" y="292">Implementation</text><text class="lane-title" x="16" y="308">agent</text>
+    <text class="lane-title" x="16" y="410">Reduct</text>
+
+    <!-- col 0: x=135 -->
+    <rect class="box owner" x="135" y="47" width="110" height="56" rx="10"/>
+    <text class="sm" x="190" y="71" text-anchor="middle">Run</text><text class="sm mono" x="190" y="88" text-anchor="middle">reduct init</text>
+    <rect class="box tool" x="135" y="377" width="110" height="56" rx="10"/>
+    <text class="sm" x="190" y="401" text-anchor="middle">Creates .reduct/</text><text class="sm" x="190" y="418" text-anchor="middle">+ AGENTS.md</text>
+
+    <!-- col 1: x=269 -->
+    <rect class="box plan" x="269" y="157" width="110" height="56" rx="10"/>
+    <text class="sm" x="324" y="181" text-anchor="middle">Map Modules</text><text class="sm" x="324" y="198" text-anchor="middle">&amp; Features</text>
+    <rect class="box tool" x="269" y="377" width="110" height="56" rx="10"/>
+    <text class="sm mono" x="324" y="401" text-anchor="middle">reduct check</text><text class="sm" x="324" y="418" text-anchor="middle">validates records</text>
+
+    <!-- col 2: x=403 -->
+    <rect class="box owner" x="403" y="47" width="110" height="56" rx="10"/>
+    <text class="sm" x="458" y="71" text-anchor="middle">Ask for</text><text class="sm" x="458" y="88" text-anchor="middle">a change</text>
+    <rect class="box plan" x="403" y="157" width="110" height="56" rx="10"/>
+    <text class="sm" x="458" y="181" text-anchor="middle">Create Work,</text><text class="sm" x="458" y="198" text-anchor="middle">write the Plan</text>
+
+    <!-- col 3: x=537 -->
+    <rect class="box owner" x="537" y="47" width="110" height="56" rx="10"/>
+    <text class="sm" x="592" y="71" text-anchor="middle">Comment &amp;</text><text class="sm" x="592" y="88" text-anchor="middle">answer in reader</text>
+    <rect class="box plan" x="537" y="157" width="110" height="56" rx="10"/>
+    <text class="sm" x="592" y="181" text-anchor="middle">Resolve threads,</text><text class="sm" x="592" y="198" text-anchor="middle">record Decisions</text>
+
+    <!-- col 4: x=671 -->
+    <rect class="box owner" x="671" y="47" width="110" height="56" rx="10"/>
+    <text class="sm" x="726" y="71" text-anchor="middle">Copy for</text><text class="sm" x="726" y="88" text-anchor="middle">implementation</text>
+    <rect class="box plan" x="671" y="157" width="110" height="56" rx="10"/>
+    <text class="sm" x="726" y="181" text-anchor="middle">Mark Plan</text><text class="sm" x="726" y="198" text-anchor="middle">ready</text>
+    <rect class="box tool" x="671" y="377" width="110" height="56" rx="10"/>
+    <text class="sm" x="726" y="401" text-anchor="middle">check warns on</text><text class="sm" x="726" y="418" text-anchor="middle">unsettled Plans</text>
+
+    <!-- col 5: x=805 -->
+    <rect class="box impl" x="805" y="267" width="110" height="56" rx="10"/>
+    <text class="sm" x="860" y="291" text-anchor="middle">Implement in</text><text class="sm" x="860" y="308" text-anchor="middle">app code</text>
+
+    <!-- col 6: x=939 -->
+    <rect class="box owner" x="939" y="47" width="110" height="56" rx="10"/>
+    <text class="sm" x="994" y="71" text-anchor="middle">Read outcome</text><text class="sm" x="994" y="88" text-anchor="middle">&amp; evidence</text>
+    <rect class="box impl" x="939" y="267" width="110" height="56" rx="10"/>
+    <text class="sm" x="994" y="291" text-anchor="middle">Update Features,</text><text class="sm" x="994" y="308" text-anchor="middle">run complete</text>
+    <rect class="box tool" x="939" y="377" width="110" height="56" rx="10"/>
+    <text class="sm" x="994" y="401" text-anchor="middle">Records outcome</text><text class="sm" x="994" y="418" text-anchor="middle">+ verification</text>
+
+    <!-- edges -->
+    <path class="edge" d="M190 103V377" marker-end="url(#a3)"/>
+    <path class="edge" d="M245 405H257V185H269" marker-end="url(#a3)"/>
+    <path class="edge" d="M324 213V377" marker-end="url(#a3)"/>
+    <path class="edge" d="M379 185H391V75H403" marker-end="url(#a3)"/>
+    <path class="edge" d="M458 103V157" marker-end="url(#a3)"/>
+    <path class="edge" d="M513 185H525V75H537" marker-end="url(#a3)"/>
+    <path class="edge" d="M577 103V157" marker-end="url(#a3)"/>
+    <path class="edge" d="M607 157V103" marker-end="url(#a3)"/>
+    <text class="xs" x="592" y="232" text-anchor="middle">repeat until settled</text>
+    <path class="edge" d="M647 185H671" marker-end="url(#a3)"/>
+    <path class="edge" d="M726 157V103" marker-end="url(#a3)"/>
+    <path class="edge dash" d="M726 213V377" marker-end="url(#a3)"/>
+    <path class="edge" d="M781 75H793V295H805" marker-end="url(#a3)"/>
+    <text class="xs" x="860" y="257" text-anchor="middle">paste Plan</text>
+    <path class="edge" d="M915 295H939" marker-end="url(#a3)"/>
+    <path class="edge" d="M994 323V377" marker-end="url(#a3)"/>
+    <path class="edge" d="M994 267V103" marker-end="url(#a3)"/>
+  </svg>
+  </div>
+  <p class="caption">The pasted Plan is the authorization to change code. A Plan or resolved comment the implementation agent merely finds in the workspace is not.</p>
+
+  <div class="tablewrap"><table>
+    <tr><th>Step</th><th>Who</th><th>What happens</th></tr>
+    <tr><td>1. Initialize</td><td>Owner</td><td><code>reduct init</code> in the app root, then <code>reduct ui</code> to open the reader.</td></tr>
+    <tr><td>2. Map</td><td>Planning agent</td><td>Reads the app, creates Modules and Features with evidence and unknowns, runs <code>reduct check</code>.</td></tr>
+    <tr><td>3. Plan</td><td>Planning agent</td><td>Creates a Work under a Module (or a Bug under a Feature), links affected Features, writes the Plan.</td></tr>
+    <tr><td>4. Review</td><td>Owner ↔ agent</td><td>Owner comments in the reader; agent answers with <code>review resolve</code> and moves answers into Decisions.</td></tr>
+    <tr><td>5. Hand off</td><td>Owner</td><td><strong>Copy for implementation</strong> and paste to the implementation agent.</td></tr>
+    <tr><td>6. Implement</td><td>Implementation agent</td><td>Sets <code>in_progress</code>, changes code within scope, runs the checks the repo allows.</td></tr>
+    <tr><td>7. Complete</td><td>Implementation agent</td><td>Updates Features, records outcome and verification, runs <code>complete</code>.</td></tr>
+  </table></div>
+</section>
+
+<!-- 6 -->
+<section id="status">
+  <div class="eyebrow">Lifecycle</div>
+  <h2>Work and Bug statuses</h2>
+  <p>Agents move a Work or Bug with <code>update-work</code> / <code>update-bug</code>, <code>submit-review</code> and <code>complete</code>. Only <code>complete</code> can set <code>completed</code> or <code>awaiting_verification</code>, because it checks that an outcome, verification results and a review of every affected Feature are present.</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 340" role="img" aria-label="Status flow: draft, planning, ready for review, needs owner decision, ready for implementation, in progress, awaiting verification, completed.">
+    <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+
+    <rect class="box" x="20" y="40" width="110" height="48" rx="24"/>
+    <text class="mono" x="75" y="68" text-anchor="middle">draft</text>
+    <rect class="box plan" x="175" y="40" width="130" height="48" rx="24"/>
+    <text class="mono" x="240" y="68" text-anchor="middle">planning</text>
+    <rect class="box plan" x="350" y="40" width="170" height="48" rx="24"/>
+    <text class="mono" x="435" y="68" text-anchor="middle">ready_for_review</text>
+    <rect class="box plan" x="565" y="40" width="220" height="48" rx="24"/>
+    <text class="mono" x="675" y="68" text-anchor="middle">ready_for_implementation</text>
+    <rect class="box impl" x="830" y="40" width="150" height="48" rx="24"/>
+    <text class="mono" x="905" y="68" text-anchor="middle">completed</text>
+
+    <rect class="box owner" x="330" y="210" width="210" height="48" rx="24"/>
+    <text class="mono" x="435" y="238" text-anchor="middle">needs_owner_decision</text>
+    <rect class="box impl" x="590" y="210" width="170" height="48" rx="24"/>
+    <text class="mono" x="675" y="238" text-anchor="middle">in_progress</text>
+    <rect class="box impl" x="800" y="210" width="190" height="48" rx="24"/>
+    <text class="mono" x="895" y="238" text-anchor="middle">awaiting_verification</text>
+
+    <path class="edge" d="M130 64H175" marker-end="url(#a4)"/>
+    <path class="edge" d="M305 64H350" marker-end="url(#a4)"/>
+    <text class="lbl" x="327" y="30" text-anchor="middle">submit-review</text>
+    <path class="edge" d="M520 64H565" marker-end="url(#a4)"/>
+    <path class="edge" d="M420 88V210" marker-end="url(#a4)"/>
+    <path class="edge" d="M450 210V88" marker-end="url(#a4)"/>
+    <text class="xs" x="350" y="150" text-anchor="end">blocked on</text>
+    <text class="xs" x="350" y="164" text-anchor="end">an owner answer</text>
+    <text class="xs" x="462" y="150">answer recorded</text>
+    <text class="xs" x="462" y="164">under Decisions</text>
+
+    <path class="edge" d="M675 88V210" marker-end="url(#a4)"/>
+    <text class="xs" x="685" y="140">Plan copied,</text>
+    <text class="xs" x="685" y="154">work starts</text>
+
+    <path class="edge" d="M745 210L860 88" marker-end="url(#a4)"/>
+    <text class="xs" x="782" y="182">complete</text>
+    <text class="xs" x="782" y="196">--verification passed</text>
+    <path class="edge" d="M760 234H800" marker-end="url(#a4)"/>
+    <path class="edge" d="M940 210V88" marker-end="url(#a4)"/>
+    <text class="xs" x="932" y="124" text-anchor="end">checks pass,</text>
+    <text class="xs" x="932" y="138" text-anchor="end">complete again</text>
+    <text class="xs" x="780" y="282" text-anchor="middle">complete --verification pending</text>
+
+    <rect class="box" x="20" y="200" width="270" height="100" rx="12" style="stroke-dasharray:5 4"/>
+    <text class="h" x="36" y="226">Closed without delivery</text>
+    <text class="mono" x="36" y="250">rejected · superseded</text>
+    <text class="xs" x="36" y="272">Set from any open state with update-work.</text>
+    <text class="xs" x="36" y="288">Hidden from the tree, kept for history.</text>
+  </svg>
+  </div>
+  <p class="caption">The tree hides completed, rejected and superseded items by default; <strong>Show closed work and bugs</strong> reveals them. <code>accepted_limitations</code> also completes the record, but only with an explicit owner instruction file.</p>
+
+  <h3>What the reader shows</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Status in the reader</th><th>What the owner does</th></tr>
+    <tr><td>Not yet analyzed / Partially documented</td><td>Ask for more mapping if needed</td></tr>
+    <tr><td>Documented</td><td>Compare with the app and comment on mismatches</td></tr>
+    <tr><td>Planning / Draft</td><td>Read the developing Plan</td></tr>
+    <tr><td>Awaiting your decision</td><td>Give the agent an answer</td></tr>
+    <tr><td>Ready for review</td><td>Review the Plan and comment</td></tr>
+    <tr><td>Ready for implementation</td><td>Copy the Plan to the implementation agent</td></tr>
+    <tr><td>In progress</td><td>Follow progress and test delivered changes</td></tr>
+    <tr><td>Awaiting verification</td><td>Review outstanding checks</td></tr>
+    <tr><td>Completed</td><td>Read the outcome and evidence</td></tr>
+    <tr><td>Rejected / Superseded</td><td>Kept for history</td></tr>
+    <tr><td>Archived</td><td>A record from an earlier Reduct version, read-only</td></tr>
+  </table></div>
+</section>
+
+<!-- 7 -->
+<section id="mapping">
+  <div class="eyebrow">Step 2</div>
+  <h2>Mapping a product</h2>
+  <p>The first product map documents what already exists. It changes no application behavior and creates no Work. The owner starts it with:</p>
+  <div class="callout"><p>Read <code>.reduct/agent/README.md</code> and <code>reduct guide mapping</code>, inspect this application, document its existing modules and features, and report mapping coverage and unknowns.</p></div>
+  <div class="cards">
+    <div class="card"><h4>Discover</h4><p>README, entry points, routes or screens, commands, domain models, storage, integrations, config and tests. Follow real user journeys.</p></div>
+    <div class="card"><h4>Group</h4><p>Modules are stable domains in users' language (Orders, Settings). Features are capabilities (Order tracking), not every endpoint.</p></div>
+    <div class="card"><h4>Write</h4><p><code>create module</code>, <code>create feature --parent</code>, then replace template text. Say whether each claim comes from running, code, tests or inference.</p></div>
+    <div class="card"><h4>Finish</h4><p><code>reduct check</code>, then look for leftover template text, duplicates and broken source references. Report coverage and unknowns.</p></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section id="planning">
+  <div class="eyebrow">Steps 3–4</div>
+  <h2>Planning a change</h2>
+  <p>A Work's <code>## Plan</code> is written as settled instructions. Anything the agent needs from the owner goes under <em>Open questions</em>; once answered, it moves to <em>Decisions</em> and the question is removed. Bugs use the same Plan shape with <em>Fix scope</em> in place of Requested change and Scope.</p>
+<pre><code># Estimated delivery date
+
+## Current status
+Not started.
+
+## Plan
+### Requested change          <span class="muted"># problem and desired observable result</span>
+### Scope and expected result <span class="muted"># essential behavior and exclusions</span>
+### Decisions                 <span class="muted"># settled answers from the owner</span>
+### Acceptance                <span class="muted"># how the result will be checked</span>
+### Open questions            <span class="muted"># addressed to the owner; never copied</span>
+
+## Implementation outcome      <span class="muted"># filled after delivery</span>
+## Verification results        <span class="muted"># checks actually run, with evidence</span>
+## History                     <span class="muted"># dated detail, optional</span></code></pre>
+  <h3>Planning procedure</h3>
+  <div class="tablewrap"><table>
+    <tr><th>#</th><th>Action</th></tr>
+    <tr><td>1</td><td>Read current intent and constraints. Reuse an existing Work or create one under its Module; link affected Features.</td></tr>
+    <tr><td>2</td><td>Write the Plan. Use <code>needs_owner_decision</code> only when the next concrete change is blocked.</td></tr>
+    <tr><td>3</td><td>When the owner answers, record it under Decisions and remove the question.</td></tr>
+    <tr><td>4</td><td><code>submit-review</code> when review is wanted; answer threads with <code>review resolve</code>.</td></tr>
+    <tr><td>5</td><td>Run <code>reduct check</code>; clear warnings or tell the owner what remains open.</td></tr>
+    <tr><td>6</td><td>Set <code>ready_for_implementation</code>. If the owner names the version handed off, take a <code>snapshot</code>.</td></tr>
+  </table></div>
+  <p class="muted">Length targets are advisory: Works around 200–400 words, Features around 150–350. Update current statements instead of appending corrections.</p>
+</section>
+
+<!-- 9 -->
+<section id="discussion">
+  <div class="eyebrow">Review</div>
+  <h2>Discussions</h2>
+  <p>Comments are clarification, never authorization. Every comment saves a snapshot of the exact version it was about, so the thread stays meaningful after the text changes.</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 450" role="img" aria-label="Sequence: owner comments on a passage, Reduct saves a snapshot and opens a review thread, agent lists open threads, edits the record and resolves, owner can ask a follow-up which reopens the thread.">
+    <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+    <rect class="box owner" x="70" y="16" width="160" height="44" rx="10"/><text class="h" x="150" y="43" text-anchor="middle">Owner · reader</text>
+    <rect class="box tool" x="420" y="16" width="160" height="44" rx="10"/><text class="h" x="500" y="43" text-anchor="middle">Reduct store</text>
+    <rect class="box plan" x="770" y="16" width="160" height="44" rx="10"/><text class="h" x="850" y="43" text-anchor="middle">Planning agent</text>
+    <line class="lifeline" x1="150" y1="60" x2="150" y2="440"/>
+    <line class="lifeline" x1="500" y1="60" x2="500" y2="440"/>
+    <line class="lifeline" x1="850" y1="60" x2="850" y2="440"/>
+
+    <path class="edge" d="M150 100H495" marker-end="url(#a5)"/>
+    <text class="sm" x="322" y="92" text-anchor="middle">Comment on selection (record ID, hash, passage)</text>
+
+    <path class="edge" d="M500 125h40v22h-36" marker-end="url(#a5)"/>
+    <text class="sm" x="550" y="140">save snapshot REV-&lt;hash&gt; (reused if identical)</text>
+    <path class="edge" d="M500 165h40v22h-36" marker-end="url(#a5)"/>
+    <text class="sm" x="550" y="180">create REVIEW-… · status <tspan class="mono">open</tspan></text>
+
+    <path class="edge" d="M850 225H505" marker-end="url(#a5)"/>
+    <text class="sm mono" x="675" y="217" text-anchor="middle">review list --status open --compact</text>
+
+    <path class="edge" d="M850 270H505" marker-end="url(#a5)"/>
+    <text class="sm" x="675" y="262" text-anchor="middle">do the requested work (<tspan class="mono">patch</tspan> / <tspan class="mono">write</tspan>)</text>
+
+    <path class="edge" d="M850 315H505" marker-end="url(#a5)"/>
+    <text class="sm" x="675" y="307" text-anchor="middle"><tspan class="mono">review resolve</tspan> → status <tspan class="mono">resolved</tspan></text>
+
+    <path class="edge dash" d="M500 345H155" marker-end="url(#a5)"/>
+    <text class="sm" x="322" y="337" text-anchor="middle">answer appears; bell shows unread reply</text>
+
+    <path class="edge" d="M150 395H495" marker-end="url(#a5)"/>
+    <text class="sm" x="322" y="387" text-anchor="middle">Ask a follow-up → thread reopens</text>
+    <text class="xs" x="510" y="420">agent uses review reply only when it needs more from the owner</text>
+  </svg>
+  </div>
+
+  <h3>Where a comment points after edits</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Anchor state</th><th>Meaning</th></tr>
+    <tr><td><span class="pill">current</span></td><td>The document is unchanged and the quoted passage is at its original offset.</td></tr>
+    <tr><td><span class="pill">moved</span></td><td>The document changed, but the passage still occurs exactly once, so it can be located.</td></tr>
+    <tr><td><span class="pill">outdated</span></td><td>The passage is gone, duplicated, or was not unique when commented on.</td></tr>
+    <tr><td><span class="pill">document</span></td><td>A whole-document comment on the current version.</td></tr>
+  </table></div>
+</section>
+
+<!-- 10 -->
+<section id="handoff">
+  <div class="eyebrow">Step 5</div>
+  <h2>Copy for implementation</h2>
+  <p>On a Work or Bug page, <strong>Copy for implementation</strong> puts a ready-to-paste instruction on the clipboard. It keeps the settled Plan, drops anything addressed to the owner, and adds a header with the record path, the Plan's hash and the affected Features.</p>
+
+  <div class="handoff">
+    <div class="doc">
+      <div class="t">work.md</div>
+      <div class="l neutral"># Estimated delivery date</div>
+      <div class="l out">## Current status</div>
+      <div class="l neutral">## Plan</div>
+      <div class="l in">### Requested change</div>
+      <div class="l in">### Scope and expected result</div>
+      <div class="l in">### Decisions</div>
+      <div class="l in">### Acceptance</div>
+      <div class="l out">### Open questions</div>
+      <div class="l out">### Investigation notes</div>
+      <div class="l out">### Testing observations</div>
+      <div class="l out">## Implementation outcome</div>
+    </div>
+    <div class="arrow-col">→</div>
+    <div class="doc">
+      <div class="t">Clipboard</div>
+      <div class="l add"># Implement: Estimated delivery date</div>
+      <div class="l add">Record: .reduct/…/work.md (WORK-…)</div>
+      <div class="l add">Plan version: &lt;hash&gt;</div>
+      <div class="l add">Affected features: Order tracking (…)</div>
+      <div class="l in">### Requested change</div>
+      <div class="l in">### Scope and expected result</div>
+      <div class="l in">### Decisions</div>
+      <div class="l in">### Acceptance</div>
+      <div class="l add">When finished, record the outcome and actual checks in WORK-… and update the affected Feature records.</div>
+    </div>
+  </div>
+  <p class="caption">Green: copied from the Plan. Blue: added by Reduct. Struck: left out.</p>
+
+  <h3>“Not settled yet”</h3>
+  <p>Before copying, the Work page (and <code>reduct check</code>) lists anything that would leak uncertainty into the handoff. Copying is never blocked.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Warning</th><th>Triggered by</th></tr>
+    <tr><td>Open questions</td><td>Any text under Open questions other than “None.”</td></tr>
+    <tr><td>Template text</td><td>Placeholder sentences still present, e.g. “Record settled answers here.”</td></tr>
+    <tr><td>Uncertain wording</td><td><code>TBD</code>, <code>TODO</code>, a line ending in <code>?</code>, “I think”, “maybe”, “you could”, “should we”</td></tr>
+  </table></div>
+</section>
+
+<!-- 11 -->
+<section id="completion">
+  <div class="eyebrow">Steps 6–7</div>
+  <h2>Completion and verification</h2>
+  <p>The implementation agent sets <code>in_progress</code>, follows the pasted Plan, and flags material conflicts with newer decisions or the code. When done it:</p>
+  <div class="cards">
+    <div class="card"><h4>Updates Features</h4><p>Affected Feature records are rewritten to describe the delivered behavior. A new capability gets a new Feature.</p></div>
+    <div class="card"><h4>Records the outcome</h4><p>Current status, Implementation outcome (changes and deviations), Verification results (checks actually run, with evidence).</p></div>
+    <div class="card"><h4>Runs complete</h4><p>With a verification state and every affected Feature acknowledged at its current hash.</p></div>
+  </div>
+<pre><code>reduct complete WORK-ID --hash HASH --verification passed \
+  --features FEATURE-A,FEATURE-B --note "Documented the new export" --agent "Impl agent"</code></pre>
+  <div class="tablewrap"><table>
+    <tr><th>Verification state</th><th>Resulting status</th><th>When</th></tr>
+    <tr><td><span class="pill">passed</span></td><td><code>completed</code></td><td>Checks were executed and succeeded.</td></tr>
+    <tr><td><span class="pill">pending</span></td><td><code>awaiting_verification</code></td><td>Some checks are still outstanding.</td></tr>
+    <tr><td><span class="pill">accepted_limitations</span></td><td><code>completed</code></td><td>Only with a direct owner instruction passed through <code>--owner-instruction-file</code>.</td></tr>
+  </table></div>
+  <p class="muted"><code>complete</code> refuses if Implementation outcome or Verification results still say “Not reported”, or if any affected Feature lacks a current hash and a reason.</p>
+</section>
+
+<!-- 12 -->
+<section id="writes">
+  <div class="eyebrow">Integrity</div>
+  <h2>Safe writes and hashes</h2>
+  <p>Every record has a <strong>hash</strong>: the SHA-256 of its full file text. Every mutation must quote the hash it read. If the file changed since, the write is rejected with a conflict and the agent rereads and reconciles. This stops two agents, or an agent and a human editor, from silently overwriting each other.</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 310" role="img" aria-label="Hash-guarded write: read to get hash, prepare edit, write with hash; if file hash matches, write a temp file, recheck and rename atomically; otherwise return a conflict and reread.">
+    <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+    <rect class="box plan" x="20" y="110" width="170" height="60" rx="12"/>
+    <text class="sm mono" x="105" y="136" text-anchor="middle">read ID</text><text class="xs" x="105" y="154" text-anchor="middle">returns body + hash H</text>
+    <rect class="box plan" x="230" y="110" width="150" height="60" rx="12"/>
+    <text class="sm" x="305" y="136" text-anchor="middle">Prepare the edit</text><text class="xs" x="305" y="154" text-anchor="middle">body or one section</text>
+    <rect class="box plan" x="420" y="110" width="170" height="60" rx="12"/>
+    <text class="sm mono" x="505" y="136" text-anchor="middle">patch / write</text><text class="sm mono" x="505" y="154" text-anchor="middle">--hash H</text>
+    <polygon class="box tool" points="700,90 775,140 700,190 625,140"/>
+    <text class="sm" x="700" y="136" text-anchor="middle">file hash</text><text class="sm" x="700" y="152" text-anchor="middle">== H ?</text>
+    <rect class="box impl" x="815" y="105" width="170" height="70" rx="12"/>
+    <text class="sm" x="900" y="128" text-anchor="middle">lock · write temp</text><text class="sm" x="900" y="145" text-anchor="middle">recheck hash</text><text class="sm" x="900" y="162" text-anchor="middle">atomic rename</text>
+    <rect class="box bad" x="600" y="235" width="200" height="54" rx="12"/>
+    <text class="sm" x="700" y="258" text-anchor="middle">409 conflict</text><text class="xs" x="700" y="275" text-anchor="middle">reread and reconcile</text>
+
+    <path class="edge" d="M190 140H230" marker-end="url(#a6)"/>
+    <path class="edge" d="M380 140H420" marker-end="url(#a6)"/>
+    <path class="edge" d="M590 140H625" marker-end="url(#a6)"/>
+    <path class="edge" d="M775 140H815" marker-end="url(#a6)"/>
+    <text class="lbl" x="795" y="131" text-anchor="middle">yes</text>
+    <path class="edge" d="M700 190V235" marker-end="url(#a6)"/>
+    <text class="lbl" x="710" y="217">no</text>
+    <path class="edge dash" d="M600 262H105V170" marker-end="url(#a6)"/>
+
+    <text class="xs" x="900" y="200" text-anchor="middle">sets updated_by, updated_at,</text>
+    <text class="xs" x="900" y="214" text-anchor="middle">update_reason from --agent/--reason</text>
+    <text class="xs" x="20" y="40">A per-file lock in .locks/ rejects a second simultaneous writer.</text>
+    <text class="xs" x="20" y="56">The hash is checked twice: before writing and just before the rename,</text>
+    <text class="xs" x="20" y="72">to catch direct edits made in between.</text>
+  </svg>
+  </div>
+</section>
+
+<!-- 13 -->
+<section id="reading">
+  <div class="eyebrow">For agents</div>
+  <h2>Reading efficiently</h2>
+  <p>Agents pay for every character they read, so the CLI is built to return the smallest useful slice and to skip content the agent already has.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Need</th><th>Command</th><th>Returns</th></tr>
+    <tr><td>Find records</td><td><code>list --search TEXT --type work</code></td><td>Metadata and section names, no bodies</td></tr>
+    <tr><td>Orient on a target</td><td><code>context ID --current</code></td><td>Current intent plus a manifest of related records with hashes, section names and size estimates</td></tr>
+    <tr><td>Exact target</td><td><code>context ID --compact</code></td><td>The full target plus the manifest</td></tr>
+    <tr><td>Everything</td><td><code>context ID --full</code></td><td>Every related body expanded</td></tr>
+    <tr><td>One section</td><td><code>read ID --section "Plan"</code></td><td>Only that section (not a full read)</td></tr>
+    <tr><td>Several records</td><td><code>read-many A,B --format text</code></td><td>Bodies in one call</td></tr>
+    <tr><td>Skip what is known</td><td><code>read ID --if-changed HASH</code>, <code>--known-file PATH</code></td><td><code>unchanged: true</code> instead of the body</td></tr>
+    <tr><td>Just the hash</td><td><code>hash ID,ID</code></td><td>Current hashes only</td></tr>
+    <tr><td>Open threads</td><td><code>review list ID --status open --compact</code></td><td>Deduplicated thread summaries</td></tr>
+    <tr><td>What changed</td><td><code>compare ID --revision REV --changes-only</code></td><td>Diff against a saved version</td></tr>
+  </table></div>
+  <p class="muted">Guides load on demand too: <code>reduct guide</code> prints the compact entry guide; <code>reduct guide TOPIC</code> one topic (roles, workflow, mapping, planning-procedure, completion, formatting, commands); <code>reduct guide reference</code> all of them.</p>
+</section>
+
+<!-- 14 -->
+<section id="sync">
+  <div class="eyebrow">Maintenance</div>
+  <h2>Upgrades and sync</h2>
+  <p><code>tool.json</code> records the installed version and a hash of each managed guide file. After installing a new version, an agent runs <code>reduct sync --agent NAME</code>:</p>
+  <div class="cards">
+    <div class="card"><h4>1 · Validate</h4><p>Loads the workspace; if any record is invalid, nothing is changed.</p></div>
+    <div class="card"><h4>2 · Update guides</h4><p>Guides whose hash still matches the manifest are replaced. Guides you edited are kept and reported as skipped.</p></div>
+    <div class="card"><h4>3 · Migrate records</h4><p>Moves older layouts forward without losing IDs, discussions or saved versions: legacy bug Works become Bugs, Feature-owned Works move to their Module.</p></div>
+    <div class="card"><h4>4 · Archive</h4><p>Implementation briefs and Analysis records from before 0.3.0 stay readable as archived, read-only records.</p></div>
+  </div>
+</section>
+
+<!-- 15 -->
+<section id="commands">
+  <div class="eyebrow">CLI</div>
+  <h2>Command reference</h2>
+  <p>Run from the application root or pass <code>--repo PATH</code>. Every mutation except <code>init</code> needs <code>--agent NAME</code>; <code>--reason TEXT</code> explains the change in the reader. Any <code>--*-file</code> option accepts <code>-</code> for standard input.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Group</th><th>Command</th><th>Purpose</th></tr>
+    <tr><td rowspan="4">Getting started</td><td><code>init</code></td><td>Create <code>.reduct/</code> after confirmation</td></tr>
+    <tr><td><code>ui [--port PORT]</code></td><td>Start the local reader (default 4310)</td></tr>
+    <tr><td><code>version</code></td><td>Print the installed version</td></tr>
+    <tr><td><code>help</code></td><td>Show the command reference</td></tr>
+    <tr><td rowspan="9">Read and validate</td><td><code>check</code></td><td>Validate records; warn about unsettled Plans</td></tr>
+    <tr><td><code>guide [TOPIC]</code></td><td>Print agent instructions</td></tr>
+    <tr><td><code>list</code></td><td>Find records without bodies</td></tr>
+    <tr><td><code>hash</code></td><td>Current hashes only</td></tr>
+    <tr><td><code>read</code> / <code>read-many</code></td><td>Read one record, a section, or a batch</td></tr>
+    <tr><td><code>context</code></td><td>Current intent and related-record manifest</td></tr>
+    <tr><td><code>briefing [--short]</code></td><td>Prepare planning context to paste to an agent</td></tr>
+    <tr><td><code>compare</code></td><td>Compare with a saved version</td></tr>
+    <tr><td><code>review list</code></td><td>List discussion threads</td></tr>
+    <tr><td rowspan="10">Agent commands</td><td><code>create TYPE --title --parent</code></td><td>New module, feature, bug or work</td></tr>
+    <tr><td><code>write</code></td><td>Replace a record's body</td></tr>
+    <tr><td><code>patch</code></td><td>Replace one section or a unique exact passage</td></tr>
+    <tr><td><code>submit-review</code></td><td>Mark a Plan ready for review and save a version</td></tr>
+    <tr><td><code>snapshot</code></td><td>Save an exact version on request</td></tr>
+    <tr><td><code>update-work</code> / <code>update-bug</code></td><td>Status, workflow mode, affected Features</td></tr>
+    <tr><td><code>complete</code></td><td>Record verification and finish</td></tr>
+    <tr><td><code>review resolve</code></td><td>Answer and mark a thread addressed</td></tr>
+    <tr><td><code>review reply</code> / <code>reopen</code></td><td>Continue or reopen a thread</td></tr>
+    <tr><td><code>sync</code></td><td>Update managed guides and migrate records</td></tr>
+  </table></div>
+</section>
+
+<!-- 16 -->
+<section id="source">
+  <div class="eyebrow">This repository</div>
+  <h2>Source layout</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Location</th><th>Responsibility</th></tr>
+    <tr><td><code>src/cli.ts</code></td><td>Command routing, init confirmation, agent attribution, stdin bodies</td></tr>
+    <tr><td><code>src/store.ts</code></td><td>Loading and validating records, hash-guarded writes, create, comment, snapshot, lifecycle, context</td></tr>
+    <tr><td><code>src/model.ts</code></td><td>Frontmatter encode/decode, hashes, identities, review messages, passage anchors</td></tr>
+    <tr><td><code>src/workflow.ts</code></td><td>Work summaries, the copied Plan and its handoff warnings</td></tr>
+    <tr><td><code>src/templates.ts</code></td><td>Record bodies, placeholder text, briefing wording</td></tr>
+    <tr><td><code>src/server.ts</code></td><td>Local reader API and static assets, host/origin/token checks</td></tr>
+    <tr><td><code>src/seed.ts</code>, <code>upgrade.ts</code>, <code>guides.ts</code></td><td>Initialization, sync and migrations, managed guide files</td></tr>
+    <tr><td><code>src/tree.ts</code></td><td>Which records the reader tree shows or hides</td></tr>
+    <tr><td><code>web/</code></td><td>React reader: navigation, notifications, passage selection, history</td></tr>
+    <tr><td><code>docs/</code></td><td>Agent guides installed into workspaces and served by <code>reduct guide</code></td></tr>
+    <tr><td><code>tests/</code></td><td>CLI, store, discussion, upgrade and workflow regression tests</td></tr>
+    <tr><td><code>scripts/</code></td><td>Package build, local release archives, agent-access benchmark</td></tr>
+  </table></div>
+  <p class="muted">The package also works as a library: <code>import { Store, serve, init, syncWorkspace, version } from '@arasucar/reduct'</code>.</p>
+</section>
+
+<!-- 17 -->
+<section id="glossary">
+  <div class="eyebrow">Dictionary</div>
+  <h2>Glossary</h2>
+  <p class="muted">Terms as Reduct uses them. Type to filter.</p>
+  <div class="gloss-tools">
+    <input id="gloss-filter" type="search" placeholder="Filter terms, e.g. hash, Plan, verification" aria-label="Filter glossary">
+  </div>
+  <div class="letters" id="gloss-letters"></div>
+  <div style="height:16px"></div>
+  <dl class="glossary" id="glossary-list">
+
+    <div class="entry"><dt>Acceptance<small>Plan subsection</small></dt><dd>How the result will be checked. Copied to the implementation agent.</dd></div>
+    <div class="entry"><dt>accepted_limitations<small>verification state</small></dt><dd>Completes a Work even though some checks could not be run. Allowed only with an explicit owner instruction passed via <code>--owner-instruction-file</code>.</dd></div>
+    <div class="entry"><dt>Affected Features<small>frontmatter: affected_features</small></dt><dd>The Features a Work or Bug changes. They are listed in the copied Plan, and each must be acknowledged at its current hash when running <code>complete</code>.</dd></div>
+    <div class="entry"><dt>Agent name<small>--agent NAME</small></dt><dd>Required on every mutation except <code>init</code>. Stored as <code>updated_by</code> so the reader shows who changed a record.</dd></div>
+    <div class="entry"><dt>AGENTS.md block<small>application instructions</small></dt><dd>The section between <code>&lt;!-- reduct:application-agents --&gt;</code> markers that <code>init</code> appends to your application's <code>AGENTS.md</code>. It tells implementation agents how to treat <code>.reduct/</code>. Your own instructions around it are preserved.</dd></div>
+    <div class="entry"><dt>Anchor<small>current · moved · outdated · document</small></dt><dd>Where a comment's quoted passage sits in the latest version of the record. See <a href="#discussion">Discussions</a>.</dd></div>
+    <div class="entry"><dt>Archived record<small>analysis, implementation</small></dt><dd>A record type from before 0.3.0 (Analysis, Implementation brief). Kept readable, never created or edited, hidden unless closed items are shown.</dd></div>
+    <div class="entry"><dt>awaiting_verification<small>status</small></dt><dd>Delivered, but some checks are still pending. Set by <code>complete --verification pending</code>.</dd></div>
+    <div class="entry"><dt>Briefing<small>briefing ID [--short]</small></dt><dd>A prepared planning context for pasting to an agent: target record, related records, open threads and reporting instructions. It does not authorize implementation.</dd></div>
+    <div class="entry"><dt>Bug<small>record type</small></dt><dd>A defect report that lives under the Feature it belongs to and holds its report, reproduction, fix Plan, outcome and verification in one document. Never modeled as a Work.</dd></div>
+    <div class="entry"><dt>check<small>command</small></dt><dd>Validates record structure and warns about unsettled Plans. It does not verify that descriptions are accurate.</dd></div>
+    <div class="entry"><dt>complete<small>command</small></dt><dd>Finishes a Work or Bug: requires an outcome, verification results, a verification state and an acknowledgement for each affected Feature. The only way to reach <code>completed</code>.</dd></div>
+    <div class="entry"><dt>Context<small>context ID</small></dt><dd>A read that returns a target's current intent plus a manifest of related records. <code>--current</code>, <code>--compact</code> and <code>--full</code> trade size for completeness.</dd></div>
+    <div class="entry"><dt>Copy for implementation<small>reader button</small></dt><dd>Copies a Work or Bug Plan for an implementation agent, without Open questions, Investigation notes or Testing observations, with a header naming the record, Plan hash and affected Features. Pasting it is the authorization to implement.</dd></div>
+    <div class="entry"><dt>Current status<small>section</small></dt><dd>The first section of a Work or Bug: where it stands and what happens next, kept on the first screen.</dd></div>
+    <div class="entry"><dt>Decisions<small>Plan subsection</small></dt><dd>Settled answers from the owner. Answers move here from Open questions.</dd></div>
+    <div class="entry"><dt>draft<small>status</small></dt><dd>The status every newly created record starts with.</dd></div>
+    <div class="entry"><dt>Feature<small>record type</small></dt><dd>A product capability under a Module, describing delivered behavior only: who uses it, behavior and edge cases, dependencies, source references and unknowns. Proposed changes never go here.</dd></div>
+    <div class="entry"><dt>Fix scope<small>Bug Plan subsection</small></dt><dd>The Bug equivalent of Requested change plus Scope: what the fix covers and what must stay unchanged.</dd></div>
+    <div class="entry"><dt>Frontmatter<small>YAML header</small></dt><dd>Metadata at the top of each record: <code>schema_version</code>, <code>id</code>, <code>type</code>, <code>title</code>, <code>parent</code>, <code>status</code> and type-specific fields.</dd></div>
+    <div class="entry"><dt>Guide topic<small>reduct guide TOPIC</small></dt><dd>An on-demand instruction file for agents: roles, workflow, mapping, planning-procedure, completion, formatting, commands, or reference for all.</dd></div>
+    <div class="entry"><dt>Handoff warnings<small>“Not settled yet”</small></dt><dd>Open questions, leftover template text or uncertain wording found in a Plan. Shown on the Work page and by <code>check</code>; never blocks copying.</dd></div>
+    <div class="entry"><dt>Hash<small>--hash HASH</small></dt><dd>SHA-256 of a record's full file text. Quoted on every mutation so concurrent changes are detected instead of overwritten.</dd></div>
+    <div class="entry"><dt>History<small>section</small></dt><dd>Where dated detail goes, so the rest of the record can state only what is currently true.</dd></div>
+    <div class="entry"><dt>Implementation agent<small>role</small></dt><dd>Starts at the application root, implements a copied Plan or direct request, runs allowed checks, updates Features and records the outcome.</dd></div>
+    <div class="entry"><dt>Implementation outcome<small>section</small></dt><dd>Delivered changes and deviations from the Plan. Must be filled before <code>complete</code>.</dd></div>
+    <div class="entry"><dt>in_progress<small>status</small></dt><dd>Implementation has started.</dd></div>
+    <div class="entry"><dt>init<small>command</small></dt><dd>Creates <code>.reduct/</code> in the application root after a y/N confirmation. Refuses if a workspace exists. The library version skips the prompt.</dd></div>
+    <div class="entry"><dt>Investigation notes<small>optional Plan subsection</small></dt><dd>Working notes that inform the Plan but are not copied to the implementation agent. Longer investigation can go in a Work's <code>## Analysis</code> section.</dd></div>
+    <div class="entry"><dt>Known file<small>--known-file PATH</small></dt><dd>A JSON object of record IDs to hashes the agent already has. Reads skip bodies whose hash matches.</dd></div>
+    <div class="entry"><dt>Manifest<small>context output</small></dt><dd>The list of related records in a context result, with IDs, hashes, section names and approximate sizes (characters ÷ 4), so the agent can choose what to fetch.</dd></div>
+    <div class="entry"><dt>Managed guide<small>tool.json</small></dt><dd>A guide file Reduct installs and may update on <code>sync</code>, unless you have edited it.</dd></div>
+    <div class="entry"><dt>Mapping<small>guide mapping</small></dt><dd>The first pass that documents an existing application as Modules and Features, with evidence and unknowns. Changes no behavior.</dd></div>
+    <div class="entry"><dt>Module<small>record type</small></dt><dd>A stable product domain (Orders, Settings) with its purpose, shared rules, boundaries and unknowns. Parent of Features and Works.</dd></div>
+    <div class="entry"><dt>needs_owner_decision<small>status</small></dt><dd>The next concrete change is blocked on the owner's answer. Shown in the bell as “Awaiting your decision”.</dd></div>
+    <div class="entry"><dt>Open questions<small>Plan subsection</small></dt><dd>The only place for questions, guesses and options addressed to the owner. Never copied; “None.” means settled.</dd></div>
+    <div class="entry"><dt>Owner<small>role</small></dt><dd>The human who reads, comments, decides and hands off work. Identified by the repository's Git name and email.</dd></div>
+    <div class="entry"><dt>Passage comment<small>Comment on selection</small></dt><dd>A comment tied to an exact selected passage, stored with its source text and offsets so it can be re-located after edits.</dd></div>
+    <div class="entry"><dt>patch<small>command</small></dt><dd>Replaces one section (<code>--section TITLE</code>) or one unique exact passage (<code>--match-file</code>) instead of the whole body.</dd></div>
+    <div class="entry"><dt>Placeholder text<small>template</small></dt><dd>Template sentences such as “Describe how the result will be checked.” A Plan that still contains one is not settled.</dd></div>
+    <div class="entry"><dt>Plan<small>## Plan</small></dt><dd>The section of a Work or Bug that describes the authorized change as settled instructions: Requested change, Scope and expected result, Decisions, Acceptance, Open questions.</dd></div>
+    <div class="entry"><dt>Planning agent<small>role</small></dt><dd>Starts in <code>.reduct/</code>, maps the product, turns requests into Works with Plans, answers comments. Changes application code only when the owner asks.</dd></div>
+    <div class="entry"><dt>Reader<small>reduct ui</small></dt><dd>The local browser UI on <code>127.0.0.1</code>. Lets the owner browse, compare versions and comment; it cannot edit records or start agents.</dd></div>
+    <div class="entry"><dt>ready_for_implementation<small>status</small></dt><dd>The Plan is settled and can be copied to an implementation agent.</dd></div>
+    <div class="entry"><dt>ready_for_review<small>status</small></dt><dd>The Plan is waiting for the owner to read and comment. Set by <code>submit-review</code>, which also saves a version.</dd></div>
+    <div class="entry"><dt>Reason<small>--reason TEXT</small></dt><dd>A short explanation of a change, stored as <code>update_reason</code> and shown in the reader.</dd></div>
+    <div class="entry"><dt>Record<small>document</small></dt><dd>Any Markdown file in the workspace with valid frontmatter: Module, Feature, Work, Bug, Review, Snapshot, or an archived type.</dd></div>
+    <div class="entry"><dt>rejected / superseded<small>status</small></dt><dd>Closed without delivery. Hidden from the default tree, kept for history.</dd></div>
+    <div class="entry"><dt>Requested change<small>Plan subsection</small></dt><dd>The problem and the desired observable result.</dd></div>
+    <div class="entry"><dt>Review thread<small>REVIEW-…</small></dt><dd>A discussion about one record, pinned to the version (and optionally the passage) it was about. Status <code>open</code> or <code>resolved</code>.</dd></div>
+    <div class="entry"><dt>review resolve / reply / reopen<small>commands</small></dt><dd>Resolve answers and marks the thread addressed; reply continues it without resolving; reopen (or the owner's “Ask a follow-up”) sets it back to open.</dd></div>
+    <div class="entry"><dt>Scope and expected result<small>Plan subsection</small></dt><dd>Essential behavior and explicit exclusions.</dd></div>
+    <div class="entry"><dt>Section read<small>read --section</small></dt><dd>Reads one heading's content. Does not count as having read the whole record.</dd></div>
+    <div class="entry"><dt>Snapshot<small>REV-&lt;hash&gt;</small></dt><dd>A saved exact version of a record in its <code>revisions/</code> folder. Taken automatically on comments and review submission (reusing identical text), or explicitly with <code>snapshot</code>.</dd></div>
+    <div class="entry"><dt>Source references<small>Feature section</small></dt><dd>Repository-relative paths behind a Feature's description, with the inspected revision. The reader can open them.</dd></div>
+    <div class="entry"><dt>Store<small>src/store.ts</small></dt><dd>The component that loads, validates and writes records. Both the CLI and the reader server use it.</dd></div>
+    <div class="entry"><dt>submit-review<small>command</small></dt><dd>Sets a Work or Bug to <code>ready_for_review</code> and saves a version. Repeating it adds no duplicate copies.</dd></div>
+    <div class="entry"><dt>sync<small>command</small></dt><dd>After an upgrade: updates unmodified managed guides and migrates records from older formats, preserving IDs, threads and versions.</dd></div>
+    <div class="entry"><dt>Testing observations<small>optional Plan subsection</small></dt><dd>Reversible details for the owner to try during testing. Not copied to the implementation agent.</dd></div>
+    <div class="entry"><dt>tool.json<small>workspace file</small></dt><dd>Records the Reduct version that last initialized or synced the workspace and the hashes of managed files.</dd></div>
+    <div class="entry"><dt>Unknowns<small>section</small></dt><dd>What a Module or Feature could not establish. Explicit unknowns are preferred over guesses.</dd></div>
+    <div class="entry"><dt>Verification results<small>section</small></dt><dd>Checks actually run, with evidence, reported separately from code that was only read.</dd></div>
+    <div class="entry"><dt>Verification state<small>--verification</small></dt><dd><code>passed</code>, <code>pending</code> or <code>accepted_limitations</code>; decides whether <code>complete</code> ends in <code>completed</code> or <code>awaiting_verification</code>.</dd></div>
+    <div class="entry"><dt>Work<small>record type</small></dt><dd>One requested change under a Module, linked to affected Features. Holds the Plan, status, outcome and verification.</dd></div>
+    <div class="entry"><dt>Work kind<small>--work-kind</small></dt><dd><code>enhancement</code> (default), <code>investigation</code> or <code>maintenance</code>. Bugs are separate records, not a Work kind.</dd></div>
+    <div class="entry"><dt>Workflow mode<small>--workflow</small></dt><dd><code>simple</code> (default) or <code>extended</code>; recorded on Works and Bugs and adjustable with <code>update-work</code>.</dd></div>
+    <div class="entry"><dt>Workspace<small>.reduct/</small></dt><dd>The folder in your application root holding all records, guides and version metadata.</dd></div>
+    <div class="entry"><dt>write<small>command</small></dt><dd>Replaces a record's whole body. Like every mutation, it needs the hash you read.</dd></div>
+    <div class="entry"><dt>Write session token<small>reader security</small></dt><dd>A random token the reader server issues on start; browser writes without it are refused.</dd></div>
+  </dl>
+  <div id="gloss-empty">No terms match.</div>
+</section>
+
+</main>
+</div>
+
+<script>
+  (function () {
+    const input = document.getElementById('gloss-filter');
+    const entries = Array.from(document.querySelectorAll('#glossary-list .entry'));
+    const empty = document.getElementById('gloss-empty');
+    const letters = document.getElementById('gloss-letters');
+    const seen = new Set();
+    entries.forEach(entry => {
+      const letter = entry.querySelector('dt').textContent.trim()[0].toUpperCase();
+      if (!seen.has(letter)) {
+        seen.add(letter);
+        entry.id = 'g-' + letter;
+        const a = document.createElement('a');
+        a.href = '#g-' + letter; a.textContent = letter;
+        letters.appendChild(a);
+      }
+    });
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      entries.forEach(entry => {
+        const match = !q || entry.textContent.toLowerCase().includes(q);
+        entry.classList.toggle('hidden', !match);
+        if (match) shown++;
+      });
+      empty.style.display = shown ? 'none' : 'block';
+      letters.style.visibility = q ? 'hidden' : 'visible';
+    });
+  })();
+</script>
+</body>
+</html>
