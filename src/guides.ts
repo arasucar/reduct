@@ -4,28 +4,27 @@ export const guides = {
   'help/how-to-use.md': 'reader',
   'agent/README.md': 'readme',
   'agent/reference/README.md': 'reference',
-  'AGENTS.md': 'planning'
+  'AGENTS.md': 'planning',
 } as const;
 
+/** Topic name → file in docs/guide. The order here is the order of the full reference. */
+const topics = ['roles', 'workflow', 'mapping', 'planning-procedure', 'completion', 'formatting', 'commands'] as const;
+
+const doc = (relative: string) => fs.readFile(new URL(`../docs/${relative}`, import.meta.url), 'utf8');
+
 export async function readGuide(kind: string) {
-  if (kind === 'planning') return fs.readFile(new URL('../docs/PLANNING_AGENTS.md', import.meta.url), 'utf8');
-  if (kind === 'readme') return fs.readFile(new URL('../docs/AGENT_GUIDE.md', import.meta.url), 'utf8');
-  const readme = await fs.readFile(new URL('../README.md', import.meta.url), 'utf8');
-  if (kind === 'reference') return readme;
-  const topics: Record<string, string> = { mapping: 'Initial product mapping', roles: 'Agent roles', workflow: 'Agent workflow', completion: 'Implementation and completion procedure', formatting: 'Document formatting', commands: 'Commands', 'planning-procedure': 'Planning procedure' };
-  // "planning" remains the managed role entrypoint; the procedure is a separate topic.
-  if (Object.hasOwn(topics,kind)) {
-    const title=topics[kind],level=['mapping','roles','workflow'].includes(kind)?'##':'###';
-    const expression=new RegExp(`^${level} ${title}\\n([\\s\\S]*?)(?=^#{1,${level.length}} |$(?![\\s\\S]))`,'m');
-    const found=expression.exec(readme);
-    if(!found)throw new Error(`README is missing ${title}`);
-    return found[0];
+  if (kind === 'planning') return doc('PLANNING_AGENTS.md');
+  if (kind === 'readme') return doc('AGENT_GUIDE.md');
+  if ((topics as readonly string[]).includes(kind)) return doc(`guide/${kind}.md`);
+  if (kind === 'reference') {
+    const parts = [await doc('AGENT_GUIDE.md'), ...(await Promise.all(topics.map(topic => doc(`guide/${topic}.md`))))];
+    return parts.map(part => part.trimEnd()).join('\n\n') + '\n';
   }
-  if (kind !== 'reader') throw new Error('Unknown guide topic. Use readme, reference, mapping, roles, workflow, planning, planning-procedure, completion, formatting, or commands.');
-  const section = /^## Using the reader\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(readme);
-  if (!section) throw new Error('README is missing the Using the reader section.');
-  const body = section[1].trim().replace(/\]\(#/g, '](../agent/reference/README.md#');
-  return `---\nschema_version: 1\nid: GUIDE-ui\ntype: guide\ntitle: How to use Reduct\n---\n# How to use Reduct\n\n${body}\n`;
+  if (kind === 'reader') {
+    const body = (await doc('guide/reader.md')).replace(/^# How to use Reduct\n+/, '');
+    return `---\nschema_version: 1\nid: GUIDE-ui\ntype: guide\ntitle: How to use Reduct\n---\n# How to use Reduct\n\n${body}`;
+  }
+  throw new Error(`Unknown guide topic. Use readme, reference, planning, reader, ${topics.join(', ')}.`);
 }
 
-export const readApplicationGuide = () => fs.readFile(new URL('../docs/APPLICATION_AGENTS.md', import.meta.url), 'utf8');
+export const readApplicationGuide = () => doc('APPLICATION_AGENTS.md');

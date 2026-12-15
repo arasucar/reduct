@@ -26,8 +26,8 @@ test('compact guides retain the complete reference and retrieve procedures indep
   assert.ok(compact.length<full.length/3);
   for(const [topic,heading] of Object.entries({mapping:'Initial product mapping',roles:'Agent roles',workflow:'Agent workflow','planning-procedure':'Planning procedure',completion:'Implementation and completion procedure',formatting:'Document formatting',commands:'Commands'})) {
     const guide=await readGuide(topic);
-    assert.ok(guide.startsWith(`${['mapping','roles','workflow'].includes(topic)?'##':'###'} ${heading}\n`));
-    assert.ok(full.includes(guide));
+    assert.ok(guide.startsWith(`# ${heading}\n`),topic);
+    assert.ok(full.includes(guide.trimEnd()),topic);
   }
   assert.match(await readGuide('completion'),/accepted_limitations/);
   await assert.rejects(readGuide('unknown'),/Unknown guide topic/);

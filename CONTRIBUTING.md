@@ -38,7 +38,7 @@ Give agents `npm run cli --` as the command prefix for record operations, for ex
 | `src/cli.ts` | Command routing, confirmation, and agent attribution |
 | `src/store.ts` | Workspace records, validation, writes, and retained history |
 | `src/model.ts` | Markdown frontmatter, identities, and discussion messages |
-| `src/workflow.ts` | Work summaries and implementation brief source checks |
+| `src/workflow.ts` | Work summaries, the copied Plan and its handoff warnings |
 | `src/server.ts` | Local reader API and static assets |
 | `src/seed.ts`, `src/upgrade.ts`, `src/guides.ts` | Initialization and managed guide updates |
 | `web/` | React reader, navigation, discussions, and styling |
@@ -46,7 +46,7 @@ Give agents `npm run cli --` as the command prefix for record operations, for ex
 | `tests/` | CLI, workspace, discussion, and workflow regression tests |
 | `scripts/` | Package preparation and local release archives |
 
-`docs/AGENT_GUIDE.md` is installed as the compact `.reduct/agent/README.md`; the full README is installed as `.reduct/agent/reference/README.md`. Its **Using the reader** section generates `.reduct/help/how-to-use.md`. Preserve reference headings used by `guide TOPIC` and review documentation changes as part of the product, since new and synced workspaces receive them.
+Agent guides live in `docs/`, not in the README. `docs/AGENT_GUIDE.md` is installed as `.reduct/agent/README.md`, `docs/PLANNING_AGENTS.md` as `.reduct/AGENTS.md`, and `docs/APPLICATION_AGENTS.md` as the marked block in the application's `AGENTS.md`. Each `docs/guide/TOPIC.md` is served by `reduct guide TOPIC`; together they form `.reduct/agent/reference/README.md`, and `docs/guide/reader.md` becomes `.reduct/help/how-to-use.md`. Tests cap the size of the entry guides. Review guide changes as part of the product, since new and synced workspaces receive them.
 
 ## Proposing a change
 

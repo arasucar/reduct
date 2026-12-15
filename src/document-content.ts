@@ -1,12 +1,6 @@
 import type { Doc } from './model.js';
 import { scanSections } from './markdown-sections.js';
 
-export function briefPrepared(brief:Doc):boolean {
-  // Templates have no executable content until their instruction sections are filled.
-  if(/\[Write[^\]]*\]/i.test(brief.body))return false;
-  return !!brief.body.replace(/^#{1,6} .+$/gm,'').trim();
-}
-
 export function markdownSection(body:string,names:string[]):string {
   const heading=scanSections(body).headings.find(h=>h.level>=2&&names.includes(h.title.toLowerCase()));
   return heading?body.slice(heading.content,heading.end).trim():'';

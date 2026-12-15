@@ -51,6 +51,7 @@
     "lib",
     "dist",
     "docs/*.md",
+    "docs/guide/*.md",
     "README.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md"

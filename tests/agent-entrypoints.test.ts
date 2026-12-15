@@ -11,7 +11,7 @@ test('agent entrypoints preserve application rules and briefings point to files 
   await fs.writeFile(path.join(repo,'AGENTS.md'),'# Existing application rules\nKeep the original validation restrictions.\n');
   const store=await init(repo);
   assert.ok((await fs.readFile(path.join(repo,'AGENTS.md'),'utf8')).startsWith('# Existing application rules'));
-  assert.ok((await fs.readFile(path.join(store.root,'AGENTS.md'),'utf8')).includes('planning and documentation agent'));
+  assert.ok((await fs.readFile(path.join(store.root,'AGENTS.md'),'utf8')).includes('plans and documents'));
   const feature=await store.create('feature','Language','MODULE-gamma');
   const request=await store.shortBriefing(feature.meta.id,feature.hash);
   assert.ok(request.text.includes(path.join(store.root,feature.path)));
