@@ -73,6 +73,10 @@ export const placeholders = [
   'Describe how the result will be checked.',
   'Describe the actual behavior, expected result, and reproduction steps or evidence.',
   'Describe the fix scope and what must stay unchanged.',
+  // Work and Bug templates from 0.2.x.
+  'Describe essential behavior, success criteria, and exclusions.',
+  'Record settled rules once; reference shared decisions by record ID and section.',
+  'Describe the fix scope and success criteria. Keep decisions and material questions here.',
 ];
 
 // Owner-directed text belongs only in "Open questions"; Copy for implementation strips that subsection.

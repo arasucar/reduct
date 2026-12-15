@@ -4,6 +4,9 @@ import type { Doc } from './model.js';
 
 export { closedWorkStatuses, visibleTreeRecords } from './tree.js';
 export { markdownSection } from './document-content.js';
+// "None." may be followed by guidance, as in templates from 0.2.x.
+const unanswered = (text: string) => !!text && !/^(none\.?|no open questions\.?)(\s|$)/i.test(text);
+
 export type WorkOverview = {
   id: string;
   plan: string;
@@ -73,7 +76,7 @@ export function summarizeWork(work: Doc, docs: Doc[]): WorkOverview {
         documentId: d.meta.id,
         text: markdownSection(d.body, ['open questions', 'open questions for review']),
       }))
-      .filter(q => !!q.text && !/^(none\.?|no open questions\.?)$/i.test(q.text)),
+      .filter(q => unanswered(q.text)),
     decisions: questionSources
       .map(d => ({ documentId: d.meta.id, text: markdownSection(d.body, ['decisions', 'owner decisions']) }))
       .filter(q => !!q.text && !/^Record owner answers/.test(q.text) && !placeholders.includes(q.text)),
@@ -89,7 +92,6 @@ export function summarizeWork(work: Doc, docs: Doc[]): WorkOverview {
 }
 
 const owned = (doc: Doc) => ['work', 'bug'].includes(doc.meta.type);
-const unanswered = (text: string) => !!text && !/^(none\.?|no open questions\.?)$/i.test(text);
 
 /** The text "Copy for implementation" places on the clipboard: the settled Plan without owner-directed notes. */
 export function handoffText(doc: Doc, docs: Doc[]): string {

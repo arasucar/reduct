@@ -2,9 +2,18 @@
 
 Release notes for `@arasucar/reduct`. Versions before 1.0 may change the CLI, library, or workspace format; check the notes before upgrading.
 
-## Unreleased
+## 0.3.0 — 2026-12-15
 
+Breaking: Implementation briefs and Analysis are no longer separate records, and the `record-approval`, `record-handoff` and `refresh-brief-source` commands are removed. Run `reduct sync` after upgrading.
+
+- **Copy for implementation** copies the Work or Bug Plan, leaving out Open questions, Investigation notes and Testing observations, with the record path and affected Features as a header.
+- The Work page and `reduct check` warn about open questions, template text and uncertain wording ("maybe", "TBD", questions) in a Plan. Copying is never blocked.
+- Existing briefs and Analysis records stay readable as archived, read-only records under "Show closed work and bugs". Copying an archived brief copies its original text.
+- Work and Bug templates have settled Plan subsections: Requested change or Fix scope, Decisions, Acceptance, and Open questions.
 - Agent guides no longer prescribe a collaboration style; agents follow the application's own instructions.
+- Agent guides moved from the README into `docs/` and were rewritten: the agent entry guide is about 3 KB, down from 7.5 KB, and the full reference about 15 KB, down from 46 KB. `reduct guide TOPIC` reads them directly.
+- Any `--*-file` option accepts `-` for standard input. `complete` accepts `--features ID,ID --note TEXT` instead of a JSON file.
+- `npm run benchmark:agent-access` also counts tool calls per common task.
 
 ## 0.2.2 — 2026-10-18
 

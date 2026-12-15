@@ -146,3 +146,17 @@ test('archived briefs and analysis stay readable, read-only and copy their exact
   assert.equal(visibleTreeRecords(docs, true).some(d => d.meta.id === brief.meta.id), true);
   assert.deepEqual(summarizeWork(work, docs).briefIds, [brief.meta.id]);
 });
+
+test('Plans written from 0.2.x templates do not raise false warnings', async t => {
+  const store = await workspace(t);
+  const work = await store.create('work', 'Old template', 'MODULE-alpha');
+  const old = await store.saveBody(
+    work.meta.id,
+    '# Old template\n\n## Plan\n\n### Requested change\n\nShow the ETA.\n\n### Scope and expected result\n\nDescribe essential behavior, success criteria, and exclusions.\n\n### Open questions\n\nNone. Add only material questions; identify blocked scope and continue independent work.\n',
+    work.hash,
+  );
+  const warnings = handoffWarnings(old);
+  assert.equal(warnings.openQuestions, '');
+  assert.deepEqual(warnings.placeholders, ['Describe essential behavior, success criteria, and exclusions.']);
+  assert.deepEqual(summarizeWork(old, (await store.load()).docs).questions, []);
+});

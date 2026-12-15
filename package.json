@@ -1,6 +1,6 @@
 {
   "name": "@arasucar/reduct",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "node --import tsx src/cli.ts ui",
